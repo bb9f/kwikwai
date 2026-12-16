@@ -68,11 +68,19 @@
   --text-xl: 24px;
   --text-reading: 16px;
 
-  /* 厚重稳重的无衬线：全站使用思源黑体 Noto Sans SC，通过 500–700 的中粗字重建立踏实、
-     可靠的阅读感；不用宋体/衬线，也不用细体。等宽只留给代码、键帽与公式源。 */
+  /* 厚重稳重的无衬线：全站使用同一套思源黑体 Noto Sans SC（不用宋体/衬线）。
+     不靠换字体族制造差异，而是在同一家族里建立清楚的五级字重角色：
+       800 展示标题 / 700 标题与小标题 / 600 导航·按钮·操作标签 / 450 正文 / 400 小字提示。
+     再配合字号、字距（标题收紧、正文舒展、提示略放宽）与文字明度，让每类文本一眼可分。
+     等宽只留给代码、键帽与公式源。 */
   --font-body: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
   --font-head: var(--font-body);
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --weight-display: 800;
+  --weight-heading: 700;
+  --weight-ui: 600;
+  --weight-copy: 450;
+  --weight-hint: 400;
 
   /* ── 行长上限 ── */
   --measure: 640px;
@@ -147,7 +155,8 @@ html, body {
   font-family: var(--font-body);
   font-size: clamp(13px, 0.22vw + 11.6px, 15px);
   line-height: 1.7;
-  font-weight: 520;
+  font-weight: var(--weight-copy);
+  letter-spacing: .006em;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -1463,10 +1472,10 @@ body.dragging-deck, body.dragging-deck * { cursor: grabbing !important; user-sel
 .viewer-empty-mark .viewer-empty-ribbon { fill: var(--amber); stroke: var(--amber-ink); stroke-width: 1.2; }
 .viewer-empty-title {
   margin: 0 0 var(--space-3); color: var(--ink);
-  font-family: var(--font-head); font-size: clamp(25px, 2.2vw, 31px); font-weight: 600;
-  line-height: 1.55; letter-spacing: -.005em; text-wrap: balance;
+  font-family: var(--font-head); font-size: clamp(26px, 2.25vw, 32px); font-weight: var(--weight-display);
+  line-height: 1.45; letter-spacing: -.018em; text-wrap: balance;
 }
-.viewer-empty-lead { max-width: 34em; margin: 0; color: var(--ink-2); font-size: var(--text-md); font-weight: 520; line-height: 1.9; text-align: center; text-wrap: pretty; }
+.viewer-empty-lead { max-width: 34em; margin: 0; color: var(--ink-2); font-size: var(--text-md); font-weight: var(--weight-copy); line-height: 1.9; letter-spacing: .012em; text-align: center; text-wrap: pretty; }
 
 /* ── 分析栏：讲解成为一篇有层级的阅读材料 ───────────────────── */
 .analysis-fixed { position: relative; z-index: 4; padding: var(--space-4) var(--analysis-pad-x, var(--space-5)) 0; }
@@ -1700,27 +1709,43 @@ button.status-chip { border: 1px solid color-mix(in srgb, var(--amber) 36%, tran
 .tab-count { min-width: 19px; padding: 0 5px; font-size: var(--text-xs); line-height: 18px; border-radius: var(--control-radius); }
 .tab.active .tab-count { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 13%, transparent); }
 
-/* ── 厚重稳重的排版统一：全站同一套思源黑体，不出现细体/宋体 ──
-   中间空状态是 31px/600–700；导航、页签、按钮、正文同样用中粗字重，正文 16px/520，
-   让全站看起来踏实一致，而不是“标题一套、工具区另一套”。 */
-.nav-head { font-weight: 600; font-size: var(--text-xs); }
-.nav-window { font-weight: 500; }
-.nav-item .nav-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.nav-part-title { font-size: 13px; font-weight: 700; line-height: 1.45; }
-.nav-part-range { font-weight: 600; color: var(--ink-2); }
-.analysis-title-row strong { font-size: 19px; line-height: 1.5; }
-.tab { font-weight: 600; }
-.tab.active { font-weight: 700; }
-.btn, .btn.sm { font-weight: 600; }
-.outline-link { font-weight: 500; }
-.outline-link.is-current { font-weight: 700; }
-.analysis-body {
-  font-size: var(--text-reading); font-weight: 520; line-height: 1.95; letter-spacing: .006em;
+/* ── 同一思源黑体家族内的五级角色：看起来是一家人，但一眼分得清谁是谁 ──
+   800 展示标题：品牌、空状态大标题 —— 最重、字距收紧
+   700 标题：课件名、讲解标题/小节、对话与整理卡标题
+   600 操作：页签、按钮、目录、导航分段标题
+   450 正文：讲解段落、对话回答、整理卡正文 —— 舒展常规字重
+   400 小字提示：页数/进度/辅助说明 —— 更小、字距略放宽、用次级/提示色
+   字重之外再用字号、字距（标题收紧 / 提示放宽）与文字明度拉开层级。 */
+.brand-name, .viewer-empty-title { font-weight: var(--weight-display); letter-spacing: -.015em; }
+.viewer-empty-title { letter-spacing: -.018em; }
+.viewer-title, .chat-title, .digest-title { font-weight: var(--weight-heading); letter-spacing: -.008em; }
+.analysis-title-row strong { font-size: 19px; font-weight: var(--weight-heading); line-height: 1.5; letter-spacing: -.008em; }
+.analysis-body h3, .analysis-body h4, .analysis-body h5 { font-size: 20px; font-weight: var(--weight-heading); line-height: 1.55; letter-spacing: -.008em; }
+.analysis-body h6 { font-size: 16px; font-weight: var(--weight-heading); letter-spacing: -.004em; }
+.analysis-body { font-size: var(--text-reading); font-weight: var(--weight-copy); line-height: 1.95; letter-spacing: .012em; }
+.analysis-body strong { font-weight: var(--weight-heading); }
+.msg-body, .digest-summary, .digest-sec li { font-weight: var(--weight-copy); line-height: 1.9; letter-spacing: .008em; }
+
+/* 导航：分段标题是“小标题”用 700；分组头与页签用 600；页码/范围/统计退回小字提示。 */
+.nav-head { font-weight: var(--weight-ui); font-size: var(--text-xs); }
+.nav-window { font-weight: var(--weight-hint); letter-spacing: .02em; }
+.nav-item .nav-label { font-size: 13px; font-weight: 500; color: var(--ink-2); letter-spacing: .01em; }
+.nav-part-title { font-size: 13px; font-weight: var(--weight-heading); line-height: 1.45; letter-spacing: .004em; }
+.nav-part-range { font-weight: var(--weight-hint); color: var(--ink-3); letter-spacing: .02em; }
+.nav-parts-status { font-weight: var(--weight-hint); letter-spacing: .015em; }
+
+/* 操作与目录。 */
+.tab { font-weight: var(--weight-ui); }
+.tab.active { font-weight: var(--weight-heading); }
+.btn, .btn.sm { font-weight: var(--weight-ui); }
+.outline-link { font-weight: 500; letter-spacing: .006em; }
+.outline-link.is-current { font-weight: var(--weight-heading); }
+
+/* 小字提示与元信息：统一 400，略放宽字距，用次级/提示色；不与正文/标题抢。 */
+.faint, .key-hint, .hint, .deck-meta, .course-count, .viewer-head .faint {
+  font-weight: var(--weight-hint); letter-spacing: .018em;
 }
-.analysis-body h3, .analysis-body h4, .analysis-body h5 { font-size: 20px; font-weight: 700; line-height: 1.55; }
-.analysis-body h6 { font-size: 16px; font-weight: 700; }
-.analysis-body strong { font-weight: 700; }
-.msg-body, .digest-summary, .digest-sec li { font-weight: 520; line-height: 1.9; }
+.msg-role { font-weight: var(--weight-ui); letter-spacing: .06em; }
 
 /* ── 分辨率：先保阅读，再保边栏；小屏才改为纵向堆叠 ─────────── */
 @media (max-width: 1500px) {
