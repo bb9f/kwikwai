@@ -138,7 +138,7 @@ export function renderAnalysis() {
   const oldScrollTop = root.querySelector('.analysis-scroll')?.scrollTop ?? 0;
 
   if (!state.deck) {
-    root.innerHTML = `<div class="faint">打开课件后，这里会出现逐页讲解。<br>关键结论与易错点会用琥珀色标出。</div>`;
+    root.innerHTML = `<div class="faint">选择一个课件后，这里会显示逐页分析结果。</div>`;
     renderedViewKey = null;
     return;
   }

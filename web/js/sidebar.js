@@ -14,6 +14,11 @@ import { confirmDialog, promptDialog } from './dialogs.js';
 const EXPANDED_KEY = 'kwikwai.expandedCourses.v1';
 let expandedCourses = null;
 let lastDeckId = null;
+/** 拖动中的课件；非空时延迟侧栏重绘，避免后台轮询把正在拖的 DOM 换掉。 */
+let draggingDeck = null;
+let pendingSidebarRender = false;
+let orderingDecks = false;
+let suppressDeckClickUntil = 0;
 
 function loadExpanded(courses) {
   if (expandedCourses) return expandedCourses;
@@ -59,6 +64,10 @@ const STAGE_INFO = {
 export function renderSidebar() {
   const root = $('sidebar');
   if (!root) return;
+  if (draggingDeck) {
+    pendingSidebarRender = true;
+    return;
+  }
 
   const courses = state.courses;
 
@@ -105,7 +114,16 @@ export function renderSidebar() {
         stats.total > 0 && stats.analysisDone > 0 ? `${stats.analysisDone}/${stats.total}` : '';
       const current = deck.id === state.deckId;
       deckItems += `
-          <div class="deck-row ${current ? 'current' : ''}">
+          <div class="deck-row ${current ? 'current' : ''}" data-deck-row="${escapeAttr(deck.id)}">
+            <button type="button" class="deck-grip" draggable="true" data-grip="${escapeAttr(deck.id)}"
+                    aria-label="调整课件「${escapeAttr(deck.title)}」在本课程内的顺序"
+                    title="拖动调整顺序；聚焦后可用 Alt+↑ / Alt+↓ 移动">
+              <svg viewBox="0 0 12 16" aria-hidden="true">
+                <circle cx="3.5" cy="3" r="1.25"/><circle cx="8.5" cy="3" r="1.25"/>
+                <circle cx="3.5" cy="8" r="1.25"/><circle cx="8.5" cy="8" r="1.25"/>
+                <circle cx="3.5" cy="13" r="1.25"/><circle cx="8.5" cy="13" r="1.25"/>
+              </svg>
+            </button>
             <button type="button" class="deck-item ${current ? 'active' : ''}"
                     data-deck="${escapeAttr(deck.id)}" ${current ? 'aria-current="page"' : ''}
                     title="${escapeAttr(`${deck.title} — ${info.text}`)}">
@@ -167,10 +185,13 @@ export function renderSidebar() {
   }
   for (const item of root.querySelectorAll('[data-deck]')) {
     item.addEventListener('click', () => {
+      // 刚拖完松手时浏览器可能补发一次 click，不能把它当成“打开课件”。
+      if (performance.now() < suppressDeckClickUntil) return;
       if (item.dataset.deck === state.deckId) return;
       onOpenDeck(item.dataset.deck);
     });
   }
+  bindDeckReorder(root);
 
   // 删除按钮嵌在课程行／课件行内部，必须阻止冒泡，
   // 否则点删除会同时触发"选中课程"或"打开课件"。
@@ -186,6 +207,164 @@ export function renderSidebar() {
       onDeleteDeck(btn.dataset.delDeck, btn.dataset.delDeckName, Number(btn.dataset.delDeckPages) || 0);
     });
   }
+}
+
+/** 根据指针 Y 找到同课程抽屉内应插入的位置；跳过正在拖的那一行。 */
+function findDeckDrop(root, drag, clientY) {
+  const drawer = [...root.querySelectorAll('.deck-drawer')].find((d) => d.dataset.drawer === drag.courseId);
+  if (!drawer) return null;
+  const rows = [...drawer.querySelectorAll('.deck-row')].filter((row) => row.dataset.deckRow !== drag.deckId);
+  if (!rows.length) return null;
+  for (const row of rows) {
+    const rect = row.getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) return { row, place: 'drop-before' };
+  }
+  return { row: rows[rows.length - 1], place: 'drop-after' };
+}
+
+function clearDropMarks(root) {
+  for (const row of root.querySelectorAll('.deck-row.drop-before, .deck-row.drop-after')) {
+    row.classList.remove('drop-before', 'drop-after');
+  }
+}
+
+function autoScrollCourses(root, clientY) {
+  const pane = root.closest('.pane-courses');
+  if (!pane) return;
+  const rect = pane.getBoundingClientRect();
+  if (clientY < rect.top + 40) pane.scrollTop -= 14;
+  else if (clientY > rect.bottom - 40) pane.scrollTop += 14;
+}
+
+/**
+ * 保存新的课件顺序：先乐观重排（立即看到结果），接口失败则回滚并提示。
+ * 服务端是最终真相：成功后用返回的 course 覆盖本地摘要（也兼容服务端补到末尾的新课件）。
+ */
+async function commitDeckOrder(courseId, nextIds) {
+  if (orderingDecks) return false;
+  const course = state.courses.find((c) => c.id === courseId);
+  if (!course) return false;
+  const oldDecks = course.decks ?? [];
+  const oldIds = oldDecks.map((d) => d.id);
+  if (nextIds.length !== oldIds.length || oldIds.every((id, i) => id === nextIds[i])) return false;
+  const byId = new Map(oldDecks.map((d) => [d.id, d]));
+  const nextDecks = nextIds.map((id) => byId.get(id)).filter(Boolean);
+  if (nextDecks.length !== oldDecks.length) return false;
+  orderingDecks = true;
+  course.decks = nextDecks;
+  emit();
+  try {
+    const updated = await api.reorderDecks(courseId, nextIds);
+    if (!updated?.id || !Array.isArray(updated.decks)) throw new Error('服务器没有返回排序结果');
+    const index = state.courses.findIndex((c) => c.id === courseId);
+    if (index >= 0) state.courses[index] = updated;
+    emit();
+    toast('课件顺序已保存', 'ok');
+    return true;
+  } catch (err) {
+    // 失败回滚到拖动前顺序，避免界面顺序与磁盘不一致。
+    course.decks = oldDecks;
+    emit();
+    toast(`排序保存失败：${err.message}`, 'error');
+    return false;
+  } finally {
+    orderingDecks = false;
+  }
+}
+
+/**
+ * 绑定课件拖拽排序（原生 HTML5 DnD，不引库）与键盘替代 Alt+↑/↓。
+ * 根节点 #sidebar 会被重绘但本身不替换，因此每次 renderSidebar 后覆盖 on* 处理即可，不会叠加监听。
+ */
+function bindDeckReorder(root) {
+  root.ondragstart = (e) => {
+    const grip = e.target.closest?.('.deck-grip');
+    if (!grip) return;
+    if (orderingDecks) {
+      e.preventDefault();
+      return;
+    }
+    const row = grip.closest('.deck-row');
+    const drawer = row?.closest('.deck-drawer');
+    if (!row || !drawer) return;
+    draggingDeck = { deckId: row.dataset.deckRow, courseId: drawer.dataset.drawer, row };
+    row.classList.add('dragging');
+    document.body.classList.add('dragging-deck');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', draggingDeck.deckId);
+  };
+
+  root.ondragover = (e) => {
+    if (!draggingDeck) return;
+    const target = e.target instanceof Element ? e.target : e.target.parentElement;
+    const drawer = target?.closest('.deck-drawer');
+    // 只接受同一门课程的抽屉；拖到其他课程上不 preventDefault，浏览器显示“不可放置”。
+    if (!drawer || drawer.dataset.drawer !== draggingDeck.courseId) {
+      clearDropMarks(root);
+      return;
+    }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    autoScrollCourses(root, e.clientY);
+    const spot = findDeckDrop(root, draggingDeck, e.clientY);
+    clearDropMarks(root);
+    if (spot) spot.row.classList.add(spot.place);
+  };
+
+  root.ondrop = (e) => {
+    if (!draggingDeck) return;
+    const target = e.target instanceof Element ? e.target : e.target.parentElement;
+    const drawer = target?.closest('.deck-drawer');
+    if (!drawer || drawer.dataset.drawer !== draggingDeck.courseId) return;
+    e.preventDefault();
+    const drag = draggingDeck;
+    const spot = findDeckDrop(root, drag, e.clientY);
+    clearDropMarks(root);
+    suppressDeckClickUntil = performance.now() + 400;
+    if (!spot) return;
+    const course = state.courses.find((c) => c.id === drag.courseId);
+    if (!course) return;
+    const ids = (course.decks ?? []).map((d) => d.id).filter((id) => id !== drag.deckId);
+    const targetIndex = ids.indexOf(spot.row.dataset.deckRow);
+    if (targetIndex < 0) return;
+    ids.splice(targetIndex + (spot.place === 'drop-after' ? 1 : 0), 0, drag.deckId);
+    commitDeckOrder(drag.courseId, ids);
+  };
+
+  root.ondragend = () => {
+    if (!draggingDeck) return;
+    draggingDeck.row.classList.remove('dragging');
+    clearDropMarks(root);
+    document.body.classList.remove('dragging-deck');
+    draggingDeck = null;
+    suppressDeckClickUntil = performance.now() + 400;
+    if (pendingSidebarRender) {
+      pendingSidebarRender = false;
+      renderSidebar();
+    }
+  };
+
+  root.onkeydown = (e) => {
+    const grip = e.target.closest?.('.deck-grip');
+    if (!grip || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    if (orderingDecks || draggingDeck) return;
+    const row = grip.closest('.deck-row');
+    const drawer = row?.closest('.deck-drawer');
+    if (!row || !drawer) return;
+    const deckId = row.dataset.deckRow;
+    const courseId = drawer.dataset.drawer;
+    const course = state.courses.find((c) => c.id === courseId);
+    const ids = (course?.decks ?? []).map((d) => d.id);
+    const index = ids.indexOf(deckId);
+    const swapWith = index + (e.key === 'ArrowUp' ? -1 : 1);
+    if (index < 0 || swapWith < 0 || swapWith >= ids.length) return;
+    [ids[index], ids[swapWith]] = [ids[swapWith], ids[index]];
+    commitDeckOrder(courseId, ids).then(() => {
+      const fresh = root.querySelector(`.deck-grip[data-grip="${deckId}"]`);
+      fresh?.focus({ preventScroll: false });
+    });
+  };
 }
 
 async function onDeleteCourse(courseId) {

@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kwikwai · 快学</title>
+<script>
+  // 在样式加载前确定白天/夜间，避免刷新时闪一下错误主题。首次跟随系统，手动切换后记住选择。
+  (() => {
+    let saved = null;
+    try { saved = localStorage.getItem('kwikwai.theme'); } catch {}
+    const dark = saved === 'dark' || (saved !== 'light' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
 <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>

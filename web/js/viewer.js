@@ -9,25 +9,11 @@
  * 搬走的原因：这三者的刷新时机并不相同（导航只在换页/分析状态变时变，
  * 文本只在换页/编辑时变），耦合在一个模块里会互相触发没必要的重绘。
  */
-import { state, goToPage, openDeck, toast } from './state.js';
+import { state, goToPage, toast } from './state.js';
 import { api } from './api.js';
 import { $, escapeAttr, escapeHtml } from './dom.js';
 import { openExportDialog } from './export.js';
 import { confirmDialog } from './dialogs.js';
-
-/** 找一个空状态里可以“直接打开”的课件：优先上次打开过的，其次最近更新的。 */
-function suggestedDeck() {
-  const all = state.courses.flatMap((course) => course.decks ?? []);
-  if (!all.length) return null;
-  let lastId = null;
-  try {
-    lastId = localStorage.getItem('kwikwai.lastDeckId');
-  } catch {
-    /* 隐私模式 / 禁用存储时退回“最近更新” */
-  }
-  const inCurrentCourse = state.courses.find((c) => c.id === state.currentCourseId)?.decks ?? [];
-  return all.find((d) => d.id === lastId) ?? inCurrentCourse[0] ?? all[0];
-}
 
 /** 这一页当前是否正在分析（单页分析中，或批量分析正轮到它）。 */
 function analyzingThisPage(page) {
@@ -50,46 +36,23 @@ export function renderViewer() {
   if (!root) return;
 
   if (!state.deck) {
-    const pick = suggestedDeck();
+    root.classList.add('is-empty');
     const hasCourses = state.courses.length > 0;
-    root.classList.add('is-start');
     root.innerHTML = `
-      <div class="start-state">
-        <div class="start-inscription" aria-hidden="true"><span></span></div>
-        <h2 class="start-title">${hasCourses ? '选一页，<br>开始精读。' : '先把你的课件，<br>放上讲义桌。'}</h2>
-        <p class="start-lead">${
+      <div class="viewer-empty">
+        <span class="viewer-empty-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M5 8.5c4-1.2 7.6-.8 11 1.3v15.4c-3.4-2.1-7-2.5-11-1.3V8.5ZM27 8.5c-4-1.2-7.6-.8-11 1.3v15.4c3.4-2.1 7-2.5 11-1.3V8.5Z"/><path class="viewer-empty-ribbon" d="M21.8 5.2h4.4v8l-2.2-1.6-2.2 1.6v-8Z"/></svg>
+        </span>
+        <p class="viewer-empty-title">${hasCourses ? '选择一份课件，开始阅读。' : '先新建课程，再导入课件。'}</p>
+        <p class="viewer-empty-lead">${
           hasCourses
-            ? '原页、讲解和追问会围绕同一页展开。可以从左侧选课件，也可以先导入一份新的。'
-            : '新建一门课程，再导入 PDF、PPTX 或 ODP；接下来每一页都会有翻译、讲解和可追问的助教。'
+            ? '在左侧展开课程、点选课件；页面、讲解和追问会在这里一同展开。'
+            : '在左侧新建课程并导入 PDF、PPTX、PPT 或 ODP，接下来从第一页开始读。'
         }</p>
-        <div class="start-actions">
-          ${
-            pick
-              ? `<button class="btn primary start-main" id="start-open" type="button">打开《${escapeHtml(pick.title)}》</button>`
-              : ''
-          }
-          ${
-            hasCourses
-              ? `<button class="btn ${pick ? '' : 'primary'}" id="start-import" type="button">导入课件</button>`
-              : `<button class="btn primary" id="start-new-course" type="button">新建课程</button>`
-          }
-          ${hasCourses ? `<button class="btn ghost" id="start-new-course" type="button">新建课程</button>` : ''}
-        </div>
-        <p class="start-foot">${hasCourses ? '也可以在左侧切换课程，或打开其他课件。' : '课件与密钥只保存在这台电脑上。'}</p>
       </div>`;
-    root.querySelector('#start-open')?.addEventListener('click', async () => {
-      if (!pick) return;
-      try {
-        await openDeck(pick.id);
-      } catch (err) {
-        toast(`打开课件失败：${err.message}`, 'error');
-      }
-    });
-    root.querySelector('#start-import')?.addEventListener('click', () => $('#btn-import-deck')?.click());
-    root.querySelector('#start-new-course')?.addEventListener('click', () => $('#btn-new-course')?.click());
     return;
   }
-  root.classList.remove('is-start');
+  root.classList.remove('is-empty');
 
   const deck = state.deck;
   const pages = state.pages;

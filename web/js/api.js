@@ -142,6 +142,8 @@ export const api = {
 
   // 课件
   createDeck: (courseId, body) => request(`/api/courses/${courseId}/decks`, { method: 'POST', body }),
+  reorderDecks: (courseId, ids) =>
+    request(`/api/courses/${courseId}/decks/reorder`, { method: 'POST', body: { ids } }),
   getDeck: (id) => request(`/api/decks/${id}`),
   updateDeck: (id, patch) => request(`/api/decks/${id}`, { method: 'PATCH', body: patch }),
   deleteDeck: (id) => request(`/api/decks/${id}`, { method: 'DELETE' }),

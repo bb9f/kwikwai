@@ -138,6 +138,47 @@ export async function reorderCourses(ids = []) {
   return listCourses();
 }
 
+/**
+ * 合并“课件重排请求”与当前顺序，返回完整且不丢项的 id 顺序。
+ *
+ * 约定：
+ *   - 只接受属于当前课程的 id；外来 id 忽略；
+ *   - 重复 id 只认第一次；
+ *   - 请求里没出现的现有课件按原顺序追加到末尾 —— 防止拖动期间另一处刚好新建了课件时，
+ *     它从列表里“消失”（数据还在但看不到）。
+ */
+export function mergeDeckOrder(currentIds = [], requestedIds = []) {
+  const existing = currentIds.map(String);
+  const valid = new Set(existing);
+  const seen = new Set();
+  const ordered = [];
+  for (const raw of Array.isArray(requestedIds) ? requestedIds : []) {
+    const id = typeof raw === 'string' ? raw : String(raw ?? '');
+    if (!valid.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    ordered.push(id);
+  }
+  for (const id of existing) {
+    if (!seen.has(id)) ordered.push(id);
+  }
+  return ordered;
+}
+
+/** 只调整 course.decks 数组顺序，不触碰课件内容、归属、分析结果或对话。 */
+export async function reorderDecks(courseId, ids = []) {
+  if (!Array.isArray(ids)) throw new HttpError(400, 'ids 必须是课件 id 数组');
+  const course = await getCourse(courseId);
+  const decks = Array.isArray(course.decks) ? course.decks : [];
+  const currentIds = decks.map((d) => d.id);
+  const nextIds = mergeDeckOrder(currentIds, ids);
+  if (nextIds.every((id, i) => id === currentIds[i])) return course;
+  const byId = new Map(decks.map((d) => [d.id, d]));
+  course.decks = nextIds.map((id) => byId.get(id)).filter(Boolean);
+  course.updatedAt = nowIso();
+  await save(courseFile(courseId), course);
+  return course;
+}
+
 // ════════════════════════════════════════════════════════════ 课件
 
 export function deckPaths(deckId) {

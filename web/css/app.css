@@ -1,10 +1,11 @@
 /* ══════════════════════════════════════════════════════════════
    For_Lecture · 界面样式
-   视觉方向：低亮度雾蓝灰画布 + 柔和灰米纸面 + 温润青蓝，琥珀只作学习重点点缀
+   视觉方向：用户选定的「白天 L08 雾蓝灰 / 夜间 D09 月岩灰蓝」。
+   低亮度、同色系分层、雾蓝灰纸面；琥珀只作学习重点的小面积点缀。
    （2026-12-17 阅读优先改版；改版前完整基线见 pre-frontend-redesign）
 
    贯穿全表的约束，改动时请勿破坏：
-     1. **青蓝 = 当前位置与真正的主操作；琥珀 = 学习重点**（难度、结论、高亮）。
+     1. **雾蓝 = 当前位置与真正的主操作；琥珀 = 学习重点**（难度、结论、高亮）。
         两种强调色各司其职，不要混用；普通控件保持中性灰。
      2. **布局与功能不变**：本次只改颜色、字体、圆角、间距和状态的可见度。
         分栏尺寸变量（--w-*、--h-bottom）仍由 splitters.js 覆盖。
@@ -13,30 +14,32 @@
    ══════════════════════════════════════════════════════════════ */
 
 :root {
+  color-scheme: light;
   /* ── 版面色 ───────────────────────────────── */
-  --paper: #dbe2e1;      /* 大面积画布：低亮度雾蓝灰，替代刺眼的亮白/亮米色 */
-  --paper-2: #dfe5e3;    /* 次级凉雾面（导航栏、追问、顶栏） */
-  --paper-3: #d2dbda;    /* 凹陷面（代码块、计数徽标） */
-  --surface: #e8e5dd;    /* 阅读纸面：压暗、降饱和的亚麻灰米色，不再是大面积亮米白 */
-  --stage: #d4dad6;      /* 课件桌面：冷静的灰绿调，不靠亮色托图 */
-  --paper-raised: #eeece5; /* 小面积浮层/弹窗，略亮于正文但不刺眼 */
-  --ink: #1e2b32;        /* 正文：柔和蓝墨色，避免纯黑刺眼 */
-  --ink-2: #3a4a53;      /* 次要文字 */
-  --ink-3: #506067;      /* 提示文字：在灰米、雾蓝灰与凹底上仍 ≥4.5:1 */
+  /* 白天 L08「雾蓝灰 Fog Blue」：由用户从 20 套预览中选定。 */
+  --paper: #dde5ed;      /* 大面积画布：同一蓝灰系的底色 */
+  --paper-2: #e4eaf0;    /* 次级雾面（导航栏、追问、顶栏） */
+  --paper-3: #d6e0ea;    /* 凹陷面（代码块、计数徽标） */
+  --surface: #e9eef3;    /* 阅读纸面：低亮度雾蓝灰，不再是米白 */
+  --stage: #d9e3ec;      /* 课件桌面：与纸面同色系，只略深 */
+  --paper-raised: #f1f5f9; /* 小面积浮层/弹窗，略亮于正文但不刺眼 */
+  --ink: #26313c;        /* 正文：柔和蓝墨色 */
+  --ink-2: #48596a;      /* 次要文字 */
+  --ink-3: #546474;      /* 提示文字：在纸面与凹底上均 ≥4.5:1 */
 
-  /* ── 强调：温润青蓝（位置/主操作）+ 琥珀（学习重点） ── */
-  --accent: #1b6d87;
-  --accent-ink: #155066;   /* 强调色上的文字、悬停 */
-  --accent-soft: #cfe3e9;
+  /* ── 强调：灰调海蓝（位置/主操作）+ 低饱和琥珀（学习重点） ── */
+  --accent: #3e709d;
+  --accent-ink: #2d567b;   /* 强调色上的文字、悬停 */
+  --accent-soft: #d6e3f1;
   --on-accent: #ffffff;    /* 强调色底上的文字 */
-  --amber: #d99a20;
-  --amber-ink: #6f4a00;
-  --amber-soft: #f1e6cb;
+  --amber: #b28748;
+  --amber-ink: #6d4c1d;
+  --amber-soft: #eee2ce;
   --annotation: #b84c39;
 
   /* ── 分隔线 ── */
-  --rule: #cbd3cf;
-  --rule-2: #b6c2bd;
+  --rule: #cad8e4;
+  --rule-2: #b2c4d5;
 
   /* ── 语义色 ── */
   --danger: #c5221f;
@@ -57,20 +60,19 @@
   --space-8: 32px;
 
   /* ── 字号阶梯 ── */
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-base: 14px;
+  --text-xs: 12.5px;
+  --text-sm: 13.5px;
+  --text-base: 14.5px;
   --text-md: 16px;
   --text-lg: 18px;
   --text-xl: 24px;
-  --text-reading: 15px;
+  --text-reading: 16px;
 
-  /* 讲义式排版：章节标题用衬线（Noto Serif SC 优先），操作与正文用无衬线。
-     只用本机字体，不依赖外网字体服务；缺失时回退到各平台自带的宋体 / 黑体。 */
-  --font-body: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB",
-    "Segoe UI", system-ui, sans-serif;
-  --font-head: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun",
-    "Noto Sans SC", serif;
+  /* 柔和书卷气：界面、按钮、侧栏、正文统一用温润的宋体（Noto Serif SC 500–700），
+     不再让细而尖的无衬线占据正文与小字；标题沿用同一衬线家族，仅靠字号/字重分层。
+     等宽字体只留给代码、键帽与公式源。只用本机字体，缺失时回退到各平台自带宋体。 */
+  --font-body: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --font-head: var(--font-body);
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
   /* ── 行长上限 ── */
@@ -99,27 +101,28 @@
   --analysis-pad-y: var(--space-4);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* 手动切换 + 持久化：由 <html data-theme="dark|light"> 决定，不再只跟随系统。 */
+:root[data-theme="dark"] {
     color-scheme: dark;
-    --paper: #10161a;
-    --paper-2: #131b20;
-    --paper-3: #1b262d;
-    --surface: #182126;
-    --stage: #0d1418;
-    --ink: #e8ecef;
-    --ink-2: #b8c5cb;
-    --ink-3: #95a6ae;
-    --accent: #85c9df;
-    --accent-ink: #a8dbea;
-    --accent-soft: #172d36;
-    --on-accent: #0b171d;
-    --amber: #f0c674;
-    --amber-ink: #f3cd80;
-    --amber-soft: #2e2414;
+    /* 夜间 D09「月岩灰蓝 Moonstone Slate」：由用户从 20 套预览中选定。 */
+    --paper: #171a1d;
+    --paper-2: #1b1f22;
+    --paper-3: #2a3034;
+    --surface: #1e2225;
+    --stage: #13171a;
+    --ink: #e1e5e7;
+    --ink-2: #b2babf;
+    --ink-3: #909a9f;
+    --accent: #9bb9cb;
+    --accent-ink: #bfd7e3;
+    --accent-soft: #26373f;
+    --on-accent: #0d1b22;
+    --amber: #d2ac6c;
+    --amber-ink: #efd19d;
+    --amber-soft: #392f21;
     --annotation: #d17a68;
-    --rule: #26343c;
-    --rule-2: #364750;
+    --rule: #30383d;
+    --rule-2: #47545b;
     --danger: #f28b82;
     --danger-soft: #3a1d1b;
     --ok: #5cc98a;
@@ -130,8 +133,7 @@
     --page-image-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 16px 36px rgba(0, 0, 0, 0.35);
     --float-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.45);
     --paper-grain: url("/assets/paper-grain-dark.png");
-    --paper-raised: #1d2830;
-  }
+    --paper-raised: #292f34;
 }
 
 * { box-sizing: border-box; }
@@ -146,6 +148,7 @@ html, body {
   font-family: var(--font-body);
   font-size: clamp(13px, 0.22vw + 11.6px, 15px);
   line-height: 1.7;
+  font-weight: 520;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -608,9 +611,7 @@ kbd {
   cursor: zoom-in;
 }
 
-@media (prefers-color-scheme: dark) {
-  .page-image { filter: brightness(0.9); }
-}
+:root[data-theme="dark"] .page-image { filter: brightness(0.9); }
 .page-stage .empty { padding: var(--space-8); }
 
 .page-overlay {
@@ -1322,6 +1323,9 @@ dialog, .toast, .part-menu, .chat-panel, .outline-popover { background-color: va
 button.status-chip { border: 0; font: inherit; }
 #btn-settings { color: var(--ink-2); }
 #btn-settings:hover:not(:disabled) { color: var(--ink); }
+.theme-toggle { gap: 5px; padding: 0 var(--space-2); color: var(--ink-2); }
+.theme-toggle svg { width: 14px; height: 14px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle:hover:not(:disabled) { color: var(--accent-ink); }
 
 /* ── 可收起的三栏 + 窄屏抽屉 ─────────────────────────────── */
 .app.hide-courses .pane-courses, .app.hide-courses .splitter[data-resize="courses"],
@@ -1369,7 +1373,7 @@ button.status-chip { border: 0; font: inherit; }
 .course-row:hover .mini-del, .course-row:focus-within .mini-del,
 .deck-row:hover .mini-del, .deck-row:focus-within .mini-del { opacity: 1; pointer-events: auto; }
 
-.nav-head { padding: var(--space-3) var(--space-3) var(--space-2); color: var(--ink-2); }
+.nav-head { padding: var(--space-3) var(--space-3) var(--space-2); color: var(--ink-2); font-weight: 500; }
 .nav-head-row { align-items: baseline; white-space: nowrap; }
 .nav-window { margin-top: 2px; font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .nav-item {
@@ -1406,6 +1410,30 @@ button.status-chip { border: 0; font: inherit; }
 .deck-drawer-inner { min-height: 0; overflow: hidden; }
 .deck-drawer .deck-list { margin-top: 3px; }
 
+/* ── 课件拖动排序：左侧六点手柄 + 插入线；只允许同课程内 ── */
+.deck-row .deck-item { padding-left: 2px; }
+.deck-grip {
+  appearance: none; -webkit-appearance: none;
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 30px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--control-radius);
+  background: transparent; color: var(--ink-3); cursor: grab;
+  opacity: .58; transition: opacity .15s, background .15s, color .15s;
+}
+.deck-grip svg { width: 12px; height: 16px; fill: currentColor; pointer-events: none; }
+.deck-row:hover .deck-grip, .deck-grip:focus-visible { opacity: 1; }
+.deck-grip:hover { background: var(--paper-3); color: var(--ink); }
+.deck-grip:active { cursor: grabbing; }
+.deck-row.dragging { opacity: .4; }
+.deck-row.drop-before::before, .deck-row.drop-after::after {
+  content: ''; position: absolute; left: 4px; right: 4px; height: 2px; z-index: 4;
+  border-radius: 2px; background: var(--accent); pointer-events: none;
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.deck-row.drop-before::before { top: 0; }
+.deck-row.drop-after::after { bottom: 0; }
+body.dragging-deck, body.dragging-deck * { cursor: grabbing !important; user-select: none !important; }
+
 /* ── 阅读器：一张被安静托住的讲义页 ───────────────────────── */
 .viewer-scroll { padding: var(--space-4) var(--space-5) var(--space-4); }
 .viewer-head { flex-wrap: nowrap; gap: var(--space-2); align-items: center; min-width: 0; margin-bottom: var(--space-2); }
@@ -1423,25 +1451,23 @@ button.status-chip { border: 0; font: inherit; }
 .page-stage { background: var(--stage); border: 1px solid color-mix(in srgb, var(--rule) 75%, transparent); }
 .page-image { border-radius: 3px; box-shadow: var(--page-image-shadow); }
 
-/* ── 空状态：像翻开一页带青蓝页边线的米白讲义 ──────────────── */
-.viewer-scroll.is-start { justify-content: center; overflow-y: auto; padding: var(--space-6) clamp(28px, 6vw, 84px); }
-.start-state { position: relative; width: min(100%, 680px); margin: auto; padding: var(--space-2) 0 var(--space-2) clamp(26px, 3.6vw, 44px); }
-.start-inscription {
-  position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px;
-  background: linear-gradient(to bottom, var(--accent) 0 34%, var(--rule) 34% 100%);
+/* ── 空状态：克制的居中引导（宋体标题 + 一句说明 + 小书本标记），不做大幅封面 ── */
+.viewer-scroll.is-empty { align-items: center; justify-content: center; overflow-y: auto; padding: var(--space-8) clamp(24px, 5vw, 64px); }
+.viewer-empty { display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: auto; text-align: center; }
+.viewer-empty-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 58px; height: 58px; margin-bottom: var(--space-5); border-radius: 18px;
+  color: var(--accent-ink); background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
 }
-.start-inscription span { position: absolute; top: -5px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.start-title {
-  margin: 0 0 var(--space-5); color: var(--ink);
-  font-family: var(--font-head); font-size: clamp(34px, 4vw, 54px); font-weight: 700;
-  line-height: 1.28; letter-spacing: -.025em;
+.viewer-empty-mark svg { width: 31px; height: 31px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+.viewer-empty-mark .viewer-empty-ribbon { fill: var(--amber); stroke: var(--amber-ink); stroke-width: 1.2; }
+.viewer-empty-title {
+  margin: 0 0 var(--space-3); color: var(--ink);
+  font-family: var(--font-head); font-size: clamp(25px, 2.2vw, 31px); font-weight: 600;
+  line-height: 1.55; letter-spacing: -.005em; text-wrap: balance;
 }
-.start-lead { max-width: 32em; margin: 0 0 var(--space-6); color: var(--ink-2); font-size: var(--text-md); line-height: 1.9; }
-.start-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
-.start-actions .btn { min-height: 42px; padding: 0 var(--space-5); font-size: var(--text-sm); border-radius: 8px; }
-.start-actions .btn.primary { box-shadow: 0 5px 16px color-mix(in srgb, var(--accent) 24%, transparent); }
-.start-actions .start-main { max-width: min(100%, 440px); min-height: 44px; padding-top: var(--space-2); padding-bottom: var(--space-2); white-space: normal; text-align: left; line-height: 1.55; overflow-wrap: anywhere; }
-.start-foot { margin: 0; color: var(--ink-3); font-size: var(--text-sm); }
+.viewer-empty-lead { max-width: 34em; margin: 0; color: var(--ink-2); font-size: var(--text-md); font-weight: 520; line-height: 1.9; text-align: center; text-wrap: pretty; }
 
 /* ── 分析栏：讲解成为一篇有层级的阅读材料 ───────────────────── */
 .analysis-fixed { position: relative; z-index: 4; padding: var(--space-4) var(--analysis-pad-x, var(--space-5)) 0; }
@@ -1675,6 +1701,28 @@ button.status-chip { border: 1px solid color-mix(in srgb, var(--amber) 36%, tran
 .tab-count { min-width: 19px; padding: 0 5px; font-size: var(--text-xs); line-height: 18px; border-radius: var(--control-radius); }
 .tab.active .tab-count { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 13%, transparent); }
 
+/* ── 书卷气排版统一：导航、页签、按钮、讲解正文不再用偏细的小字 ──
+   中间空状态是宋体 31px/600；其余区域同样用思源宋体，并把字重提高到 520–700、
+   正文提到 16px，让它们读起来是同一套设计，而不是“标题一套、工具区另一套”。 */
+.nav-head { font-weight: 600; font-size: var(--text-xs); }
+.nav-window { font-weight: 500; }
+.nav-item .nav-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.nav-part-title { font-size: 13px; font-weight: 700; line-height: 1.45; }
+.nav-part-range { font-weight: 600; color: var(--ink-2); }
+.analysis-title-row strong { font-size: 19px; line-height: 1.5; }
+.tab { font-weight: 600; }
+.tab.active { font-weight: 700; }
+.btn, .btn.sm { font-weight: 600; }
+.outline-link { font-weight: 500; }
+.outline-link.is-current { font-weight: 700; }
+.analysis-body {
+  font-size: var(--text-reading); font-weight: 520; line-height: 1.95; letter-spacing: .006em;
+}
+.analysis-body h3, .analysis-body h4, .analysis-body h5 { font-size: 20px; font-weight: 700; line-height: 1.55; }
+.analysis-body h6 { font-size: 16px; font-weight: 700; }
+.analysis-body strong { font-weight: 700; }
+.msg-body, .digest-summary, .digest-sec li { font-weight: 520; line-height: 1.9; }
+
 /* ── 分辨率：先保阅读，再保边栏；小屏才改为纵向堆叠 ─────────── */
 @media (max-width: 1500px) {
   :root { --w-courses: 210px; --w-pagenav: 124px; --w-right: 440px; }
@@ -1708,16 +1756,10 @@ button.status-chip { border: 1px solid color-mix(in srgb, var(--amber) 36%, tran
   .topbar-right { gap: 4px; }
   .status-chip { height: 24px; padding: 0 8px; }
   #btn-settings { padding: 0 8px; }
-  .viewer-scroll.is-start { padding: 24px 20px; }
-  .start-title { font-size: 34px; }
-  .start-lead { font-size: var(--text-base); }
-  .start-actions { align-items: stretch; }
-  .start-actions .btn { white-space: normal; min-height: 42px; justify-content: center; }
   .viewer-head { flex-wrap: wrap; row-gap: 8px; }
   .viewer-title { flex: 1 1 100%; white-space: normal; font-size: 20px; }
   .viewer-head .spacer { display: none; }
   .viewer-head .key-hint { display: none; }
-  .start-actions .start-main { width: 100%; }
   .pane-chat.is-collapsed { flex-wrap: wrap; row-gap: var(--space-2); }
   .pane-chat.is-collapsed .chat-form { flex-basis: 100%; min-width: 0; }
   .analysis-title-row strong { font-size: 17px; }

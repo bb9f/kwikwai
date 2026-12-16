@@ -26,6 +26,7 @@ import { initSplitters, applyLayout } from './splitters.js';
 import { api } from './api.js';
 import { $, escapeHtml } from './dom.js';
 import { bindViewControls, initViewControls, viewControlsHtml } from './view-controls.js';
+import { bindThemeToggle, initTheme, themeButtonHtml } from './theme.js';
 
 // ═══════════════════════════════════════════════════════ 顶栏
 
@@ -65,10 +66,12 @@ function renderTopbar() {
     <div class="topbar-right">
       ${viewControlsHtml()}
       ${alerts.join('')}
+      ${themeButtonHtml()}
       <button type="button" class="btn sm ghost" id="btn-settings" title="API Key、模型与界面布局">设置</button>
     </div>`;
 
   bindViewControls();
+  bindThemeToggle();
   bar.querySelector('#chip-key')?.addEventListener('click', openSettingsDialog);
   bar.querySelector('#btn-settings')?.addEventListener('click', openSettingsDialog);
 }
@@ -342,6 +345,7 @@ async function bootstrap() {
     syncHash();
   });
   bindShortcuts();
+  initTheme();
 
   // 布局先于第一次渲染恢复，避免"先按默认排一次、再跳到用户尺寸"的闪动
   applyLayout();
