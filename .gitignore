@@ -13,3 +13,10 @@ Thumbs.db
 
 # 便携版打包产物
 dist/
+
+# 本地设计改版基线：非源码的大体量媒体/生成物
+# （原先只写在本机 .git/info/exclude，不随仓库分发；写进这里避免新克隆误提交）
+film/
+film2/
+film3/
+Claude outputs/
