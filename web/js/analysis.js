@@ -24,6 +24,10 @@ const live = new Map();
 let liveTimer = null;
 /** 同一页同一标签发生无关重绘时，用于恢复正文阅读位置。 */
 let renderedViewKey = null;
+/** 目录浮层是否展开、属于哪个页面视图；换页或切标签时自动收起。 */
+let outlineOpen = false;
+let outlineKey = null;
+let outlineCleanup = null;
 
 const TABS = [
   { key: 'explanation', label: '讲解' },
@@ -128,6 +132,9 @@ export function renderAnalysis() {
   const root = $('analysis');
   if (!root) return;
 
+  // 每次重绘前清理上一份目录绑在 document / 滚动容器上的监听，避免残留闭包。
+  outlineCleanup?.();
+  outlineCleanup = null;
   const oldScrollTop = root.querySelector('.analysis-scroll')?.scrollTop ?? 0;
 
   if (!state.deck) {
@@ -177,7 +184,7 @@ export function renderAnalysis() {
     bind(root);
     renderMathIn(root);
     if (restoreScroll) root.querySelector('.analysis-scroll').scrollTop = oldScrollTop;
-    if (activeTab === 'explanation') setupExplanationOutline(root);
+    if (activeTab === 'explanation') setupExplanationDirectory(root, viewKey);
     renderedViewKey = viewKey;
   };
 
@@ -370,38 +377,65 @@ function bind(root) {
   for (const tab of root.querySelectorAll('[data-tab]')) {
     tab.addEventListener('click', () => {
       activeTab = tab.dataset.tab;
+      outlineOpen = false;
       renderAnalysis();
     });
   }
 }
 
 /**
- * 长讲解的“本页导读”。
+ * 讲解目录：只在右上角放一个安静的「目录」小按钮，点开才浮出列表。
  *
- * 标题直接从已渲染的 Markdown 小节取，不依赖后端新增字段，也不重新生成任何内容。
- * 交互取舍：
- *   - 在顶部时展开成两列章节目录，方便先看结构；
- *   - 往下读时自动收成一条粘性细栏，只留“本页导读 + 当前小节”；
- *   - 点任意小节：滚动到标题并把导读收起，把阅读空间还回来；
- *   - 再次点细栏可重新展开，随时跳转到别的小节。
+ * 标题直接取自已渲染的 Markdown 小节，不依赖后端新增字段。和上一版“本页导读”相比：
+ *   - 默认收起，不占正文高度，不常驻任何横幅或粘性条；
+ *   - 展开时浮在正文上方，不推动正在读的段落；
+ *   - 支持再次点按钮、点目录外、按 Esc 收起；选完小节自动收起并平滑滚动；
+ *   - 仍在滚动时更新当前小节高亮，下次打开目录能接着定位。
  */
-function setupExplanationOutline(root) {
+function setupExplanationDirectory(root, viewKey) {
   const scroller = root.querySelector('.analysis-scroll');
   const body = root.querySelector('.analysis-body');
-  if (!scroller || !body) return;
+  const fixed = root.querySelector('.analysis-fixed');
+  if (!scroller || !body || !fixed) return;
+  if (outlineKey !== viewKey) {
+    outlineKey = viewKey;
+    outlineOpen = false;
+  }
   const allHeadings = [...body.querySelectorAll('h3, h4, h5')].filter((h) => h.textContent.trim());
-  if (allHeadings.length < 3) return;
+  if (allHeadings.length < 3) {
+    outlineOpen = false;
+    return;
+  }
   const headings = allHeadings.slice(0, 16);
 
-  const outline = document.createElement('details');
-  outline.className = 'explanation-outline';
-  outline.innerHTML = `<summary class="outline-summary">
-      <span class="outline-label">本页导读</span>
-      <span class="outline-current" aria-live="polite"></span>
+  // 按钮放进讲解内容的顶部右侧（卡片内部），而不是外面的分析头部。
+  const toolbar = document.createElement('div');
+  toolbar.className = 'explanation-toolbar';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.id = 'outline-toggle';
+  toggle.className = 'outline-toggle';
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.setAttribute('aria-controls', 'outline-popover');
+  toggle.setAttribute('title', '展开本页讲解目录');
+  toggle.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M5.5 4h7M5.5 8h7M5.5 12h7"/><circle cx="2.5" cy="4" r=".8"/><circle cx="2.5" cy="8" r=".8"/><circle cx="2.5" cy="12" r=".8"/>
+    </svg><span>目录</span>`;
+  toolbar.append(toggle);
+  scroller.prepend(toolbar);
+
+  const popover = document.createElement('div');
+  popover.className = 'outline-popover';
+  popover.id = 'outline-popover';
+  popover.setAttribute('role', 'navigation');
+  popover.setAttribute('aria-label', '本页目录');
+  popover.hidden = true;
+  popover.innerHTML = `<div class="outline-pop-head">
+      <span class="outline-pop-title">目录</span>
       <span class="outline-count">${headings.length} 节</span>
-    </summary>
+    </div>
     <ol class="outline-list"></ol>`;
-  const list = outline.querySelector('.outline-list');
+  const list = popover.querySelector('.outline-list');
   const links = [];
   headings.forEach((heading, i) => {
     heading.id = `explain-section-${i}`;
@@ -413,50 +447,77 @@ function setupExplanationOutline(root) {
       heading.textContent.trim(),
     )}</span>`;
     btn.addEventListener('click', () => {
-      // 先收起，再按收起后的实际布局计算落点：否则目录高度消失会让目标标题多滚上去 170 多 px。
-      outline.open = false;
-      const keepVisible = outline.offsetHeight + 16;
-      const top =
-        heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - keepVisible;
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      scroller.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+      outlineOpen = false;
+      syncOpen();
+      // 先把焦点从即将隐藏的浮层交还给目录按钮，再开始平滑滚动；
+      // 反过来做时，焦点切换会打断浏览器正在进行的 smooth scroll，落点会差 200 多 px。
+      toggle.focus({ preventScroll: true });
+      const top = heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 16;
+      // 目录定位用即时锚点跳转：不依赖动画时钟，也不会被后台轮询触发的重绘打断，
+      // 对“点一下就想到哪一节”的目录来说更可预测，也天然符合减少动效偏好。
+      scroller.scrollTop = Math.max(0, top);
+      update();
     });
     li.append(btn);
     list.append(li);
     links.push(btn);
   });
-  scroller.prepend(outline);
+  fixed.append(popover);
 
-  const currentLabel = outline.querySelector('.outline-current');
+  const syncOpen = () => {
+    popover.hidden = !outlineOpen;
+    toggle.setAttribute('aria-expanded', String(outlineOpen));
+    toggle.title = outlineOpen ? '收起本页讲解目录' : '展开本页讲解目录';
+  };
+  toggle.addEventListener('click', () => {
+    outlineOpen = !outlineOpen;
+    syncOpen();
+  });
+  const onPointerDown = (e) => {
+    if (!outlineOpen) return;
+    if (popover.contains(e.target) || toggle.contains(e.target)) return;
+    outlineOpen = false;
+    syncOpen();
+  };
+  const onKeyDown = (e) => {
+    if (e.key !== 'Escape' || !outlineOpen) return;
+    outlineOpen = false;
+    syncOpen();
+    toggle.focus({ preventScroll: true });
+  };
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('keydown', onKeyDown);
+
   let active = -1;
   let ticking = false;
   const update = () => {
     ticking = false;
-    const top = scroller.getBoundingClientRect().top + 86;
+    const top = scroller.getBoundingClientRect().top + 72;
     let next = 0;
     for (let i = 0; i < headings.length; i += 1) {
       if (headings[i].getBoundingClientRect().top <= top) next = i;
     }
-    if (next !== active) {
-      active = next;
-      currentLabel.textContent = headings[active].textContent.trim();
-      links.forEach((link, i) => {
-        link.classList.toggle('is-current', i === active);
-        if (i === active) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      });
-    }
-    // 已离开页首：导读不要一直占着屏幕，收成一条只显示“当前小节”的细栏。
-    if (outline.open && scroller.scrollTop > 110) outline.open = false;
+    if (next === active) return;
+    active = next;
+    links.forEach((link, i) => {
+      link.classList.toggle('is-current', i === active);
+      if (i === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
   };
-  scroller.addEventListener('scroll', () => {
+  const onScroll = () => {
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(update);
-  });
+  };
+  scroller.addEventListener('scroll', onScroll, { passive: true });
+  outlineCleanup = () => {
+    scroller.removeEventListener('scroll', onScroll);
+    document.removeEventListener('pointerdown', onPointerDown, true);
+    document.removeEventListener('keydown', onKeyDown);
+  };
+  syncOpen();
   update();
-  // 手机宽度先收成一行，点开再看完整目录；桌面宽屏在页首默认展示结构。
-  outline.open = scroller.scrollTop < 90 && window.innerWidth > 720;
 }
 
 // ═══════════════════════════════════════════════════════ 流式讲解的局部刷新

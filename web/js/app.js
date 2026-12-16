@@ -61,9 +61,9 @@ function renderTopbar() {
           <span class="brand-sub">快学</span>
         </span>
       </div>
-      ${viewControlsHtml()}
     </div>
     <div class="topbar-right">
+      ${viewControlsHtml()}
       ${alerts.join('')}
       <button type="button" class="btn sm ghost" id="btn-settings" title="API Key、模型与界面布局">设置</button>
     </div>`;
