@@ -126,8 +126,8 @@ async function bootstrap() {
   try {
     const { recoverInterrupted } = await import('./src/store.js');
     const r = await recoverInterrupted();
-    if (r.pagesFixed || r.decksFixed) {
-      log(`已恢复上次被中断的任务：${r.pagesFixed} 页标记为"中断"，可在界面上重新分析`);
+    if (r.pagesFixed || r.tasksFixed) {
+      log(`已恢复上次被中断的任务：${r.pagesFixed} 页分析、${r.tasksFixed} 项任务标记为失败，可在界面上重试`);
     }
   } catch (err) {
     logError('恢复中断任务失败（不影响使用）：', err?.message ?? err);

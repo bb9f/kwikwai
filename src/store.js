@@ -440,6 +440,93 @@ export async function refreshDeckStats(deckId) {
   return deck.stats;
 }
 
+/**
+ * 服务启动时恢复被上次进程中断的任务。
+ *
+ * 批量分析、自动分 part、整段总结与导入都只在内存里执行；进程退出后不会自动续跑，
+ * 但磁盘上可能还留着 `running` 等中间状态，界面会一直转圈且禁用操作。
+ * 启动时把这些残留状态统一改成失败（错误信息提示是服务重启导致），用户即可重试。
+ *
+ * @returns {Promise<{pagesFixed:number, tasksFixed:number}>}
+ */
+export async function recoverInterrupted() {
+  let pagesFixed = 0;
+  let tasksFixed = 0;
+  let entries = [];
+  try {
+    entries = await fs.readdir(DECKS_DIR, { withFileTypes: true });
+  } catch {
+    return { pagesFixed, tasksFixed };
+  }
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const deckId = entry.name;
+    const paths = deckPaths(deckId);
+    const deck = await load(paths.deck, null).catch(() => null);
+    if (!deck) continue;
+
+    let deckChanged = false;
+    if (deck.partsMeta?.status === 'running') {
+      deck.partsMeta = {
+        ...deck.partsMeta,
+        status: 'failed',
+        error: '自动分 part 被中断（服务重启），请重试。',
+        at: nowIso(),
+      };
+      deckChanged = true;
+      tasksFixed += 1;
+    }
+    for (const section of deck.sections ?? []) {
+      if (section.summary?.status !== 'running') continue;
+      section.summary = {
+        ...section.summary,
+        status: 'failed',
+        error: '整段总结被中断（服务重启），请重试。',
+        at: nowIso(),
+      };
+      deckChanged = true;
+      tasksFixed += 1;
+    }
+    const ingestStage = deck.ingest?.stage;
+    if (ingestStage && ingestStage !== 'ready' && ingestStage !== 'failed') {
+      deck.ingest = {
+        ...deck.ingest,
+        stage: 'failed',
+        error: '导入被中断（服务重启），请重新导入。',
+        updatedAt: nowIso(),
+      };
+      deckChanged = true;
+      tasksFixed += 1;
+    }
+    if (deckChanged) {
+      deck.updatedAt = nowIso();
+      await save(paths.deck, deck);
+    }
+
+    const pages = await getPages(deckId).catch(() => []);
+    let fixedHere = 0;
+    for (const page of pages) {
+      if (page.analysis?.status !== 'running') continue;
+      page.analysis = {
+        ...page.analysis,
+        status: 'failed',
+        error: '分析被中断（服务重启），请重试。',
+        at: nowIso(),
+      };
+      fixedHere += 1;
+    }
+    if (fixedHere) {
+      await savePages(deckId, pages);
+      pagesFixed += fixedHere;
+    }
+    if (fixedHere || deckChanged) {
+      await refreshDeckStats(deckId).catch((err) => logError(`恢复中断任务后刷新统计失败 ${deckId}: ${err?.message ?? err}`));
+    }
+  }
+  return { pagesFixed, tasksFixed };
+}
+
 // ════════════════════════════════════════════════════════════ Section（联动组）
 
 export async function createSection(deckId, { title, pageIds } = {}) {
