@@ -11,6 +11,7 @@ import { state, emit, replacePage, setBusy, toast } from './state.js';
 import { api } from './api.js';
 import { $, escapeHtml, renderInline, renderMarkdown } from './dom.js';
 import { renderMathIn } from './math.js';
+import { confirmDialog } from './dialogs.js';
 
 let activeTab = 'explanation';
 
@@ -55,7 +56,17 @@ export async function analyzeCurrentPage(force = false) {
   if (state.busy.analyzing) return;
 
   const hadResult = page.analysis?.status === 'done';
-  if (hadResult && !force && !window.confirm('本页已有分析结果，重新分析会覆盖它。继续？')) return;
+  if (
+    hadResult &&
+    !force &&
+    !(await confirmDialog({
+      title: '重新分析这一页？',
+      message: '本页已有分析结果，重新分析会覆盖它。原来的讲解、翻译与要点会被新结果替换。',
+      confirmText: '重新分析',
+      danger: true,
+    }))
+  )
+    return;
 
   setBusy('analyzing', true);
   // 乐观地把状态改成本地"分析中"，让界面立刻有反馈
@@ -120,7 +131,7 @@ export function renderAnalysis() {
   const oldScrollTop = root.querySelector('.analysis-scroll')?.scrollTop ?? 0;
 
   if (!state.deck) {
-    root.innerHTML = `<div class="faint">选择一个课件后，这里会显示逐页分析结果。</div>`;
+    root.innerHTML = `<div class="faint">打开课件后，这里会出现逐页讲解。<br>关键结论与易错点会用琥珀色标出。</div>`;
     renderedViewKey = null;
     return;
   }
@@ -148,10 +159,10 @@ export function renderAnalysis() {
     <div class="analysis-head">
       <strong>${escapeHtml(page.label)}</strong>
       <span class="badge ${status}">${STATUS_TEXT[status] ?? status}</span>
-      ${analysis.visionUsed ? '<span class="badge">读截图</span>' : ''}
       <span class="spacer"></span>
-      <button class="btn sm ${busy ? '' : 'primary'}" id="a-run" ${busy ? 'disabled' : ''}>
-        ${busy ? '分析中…' : result ? '重新分析' : '分析本页'}
+      <button class="btn sm ${busy ? '' : result ? 'subtle-action' : 'primary'}" id="a-run" ${busy ? 'disabled' : ''}
+        ${result && !busy ? 'title="重新调用模型，会覆盖本页现有结果"' : ''}>
+        ${busy ? '分析中…' : result ? '重新分析' : status === 'failed' ? '重试分析' : '分析本页'}
       </button>
     </div>`;
 
@@ -166,6 +177,7 @@ export function renderAnalysis() {
     bind(root);
     renderMathIn(root);
     if (restoreScroll) root.querySelector('.analysis-scroll').scrollTop = oldScrollTop;
+    if (activeTab === 'explanation') setupExplanationOutline(root);
     renderedViewKey = viewKey;
   };
 
@@ -211,16 +223,17 @@ export function renderAnalysis() {
     </div>`;
 
   // ── Tab 条（固定区）。空标签变淡，让"内容在哪"一眼可见。
-  fixed += `<div class="tabs">`;
+  fixed += `<div class="tabs" role="tablist" aria-label="本页分析">`;
   for (const tab of TABS) {
     const empty = isTabEmpty(tab.key, result);
     const count = empty ? 0 : tabCount(tab.key, result);
-    fixed += `<button class="tab ${tab.key === activeTab ? 'active' : ''} ${empty ? 'is-empty' : ''}"
+    fixed += `<button type="button" role="tab" aria-selected="${tab.key === activeTab ? 'true' : 'false'}"
+      class="tab ${tab.key === activeTab ? 'active' : ''} ${empty ? 'is-empty' : ''}"
       data-tab="${tab.key}">${tab.label}${count ? `<span class="tab-count">${count}</span>` : ''}</button>`;
   }
   fixed += `</div>`;
 
-  body += `<div class="analysis-body">${renderTab(activeTab, result, analysis)}</div>`;
+  body += `<div class="analysis-body" role="tabpanel">${renderTab(activeTab, result, analysis)}</div>`;
 
   // ── 用量
   const usage = analysis.usage;
@@ -360,6 +373,90 @@ function bind(root) {
       renderAnalysis();
     });
   }
+}
+
+/**
+ * 长讲解的“本页导读”。
+ *
+ * 标题直接从已渲染的 Markdown 小节取，不依赖后端新增字段，也不重新生成任何内容。
+ * 交互取舍：
+ *   - 在顶部时展开成两列章节目录，方便先看结构；
+ *   - 往下读时自动收成一条粘性细栏，只留“本页导读 + 当前小节”；
+ *   - 点任意小节：滚动到标题并把导读收起，把阅读空间还回来；
+ *   - 再次点细栏可重新展开，随时跳转到别的小节。
+ */
+function setupExplanationOutline(root) {
+  const scroller = root.querySelector('.analysis-scroll');
+  const body = root.querySelector('.analysis-body');
+  if (!scroller || !body) return;
+  const allHeadings = [...body.querySelectorAll('h3, h4, h5')].filter((h) => h.textContent.trim());
+  if (allHeadings.length < 3) return;
+  const headings = allHeadings.slice(0, 16);
+
+  const outline = document.createElement('details');
+  outline.className = 'explanation-outline';
+  outline.innerHTML = `<summary class="outline-summary">
+      <span class="outline-label">本页导读</span>
+      <span class="outline-current" aria-live="polite"></span>
+      <span class="outline-count">${headings.length} 节</span>
+    </summary>
+    <ol class="outline-list"></ol>`;
+  const list = outline.querySelector('.outline-list');
+  const links = [];
+  headings.forEach((heading, i) => {
+    heading.id = `explain-section-${i}`;
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'outline-link';
+    btn.innerHTML = `<span class="outline-num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><span>${escapeHtml(
+      heading.textContent.trim(),
+    )}</span>`;
+    btn.addEventListener('click', () => {
+      // 先收起，再按收起后的实际布局计算落点：否则目录高度消失会让目标标题多滚上去 170 多 px。
+      outline.open = false;
+      const keepVisible = outline.offsetHeight + 16;
+      const top =
+        heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - keepVisible;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      scroller.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+    });
+    li.append(btn);
+    list.append(li);
+    links.push(btn);
+  });
+  scroller.prepend(outline);
+
+  const currentLabel = outline.querySelector('.outline-current');
+  let active = -1;
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const top = scroller.getBoundingClientRect().top + 86;
+    let next = 0;
+    for (let i = 0; i < headings.length; i += 1) {
+      if (headings[i].getBoundingClientRect().top <= top) next = i;
+    }
+    if (next !== active) {
+      active = next;
+      currentLabel.textContent = headings[active].textContent.trim();
+      links.forEach((link, i) => {
+        link.classList.toggle('is-current', i === active);
+        if (i === active) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
+    // 已离开页首：导读不要一直占着屏幕，收成一条只显示“当前小节”的细栏。
+    if (outline.open && scroller.scrollTop > 110) outline.open = false;
+  };
+  scroller.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(update);
+  });
+  update();
+  // 手机宽度先收成一行，点开再看完整目录；桌面宽屏在页首默认展示结构。
+  outline.open = scroller.scrollTop < 90 && window.innerWidth > 720;
 }
 
 // ═══════════════════════════════════════════════════════ 流式讲解的局部刷新

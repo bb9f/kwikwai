@@ -36,20 +36,29 @@
 
   <div class="layout">
     <aside class="pane pane-courses" id="sidebar"></aside>
-    <div class="splitter splitter-v" data-resize="courses" title="拖动调整宽度 · 双击复位"></div>
+    <div class="splitter splitter-v" data-resize="courses" role="separator" aria-orientation="vertical"
+         aria-controls="sidebar" aria-label="调整课程列表宽度" tabindex="0"
+         title="拖动调整宽度 · 方向键微调 · 双击复位"></div>
 
     <aside class="pane pane-nav" id="pagenav"></aside>
-    <div class="splitter splitter-v" data-resize="pagenav" title="拖动调整宽度 · 双击复位"></div>
+    <div class="splitter splitter-v" data-resize="pagenav" role="separator" aria-orientation="vertical"
+         aria-controls="pagenav" aria-label="调整页面缩略图宽度" tabindex="0"
+         title="拖动调整宽度 · 方向键微调 · 双击复位"></div>
 
     <div class="pane viewer-col">
       <main class="viewer-scroll" id="viewer"></main>
-      <div class="splitter splitter-h" data-resize="bottom" title="拖动调整高度 · 双击复位"></div>
+      <div class="splitter splitter-h" data-resize="bottom" role="separator" aria-orientation="horizontal"
+           aria-controls="chat" aria-label="调整追问区高度" tabindex="0"
+           title="拖动调整高度 · 方向键微调 · 双击复位"></div>
       <section class="pane pane-chat" id="chat"></section>
     </div>
 
-    <div class="splitter splitter-v" data-resize="right" title="拖动调整宽度 · 双击复位"></div>
+    <div class="splitter splitter-v" data-resize="right" role="separator" aria-orientation="vertical"
+         aria-controls="analysis" aria-label="调整讲解栏宽度" tabindex="0"
+         title="拖动调整宽度 · 方向键微调 · 双击复位"></div>
     <section class="pane pane-analysis" id="analysis"></section>
   </div>
+  <div class="nav-scrim" id="nav-scrim" hidden></div>
 </div>
 
 <div id="toast-host" class="toast-host"></div>

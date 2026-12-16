@@ -125,6 +125,52 @@ function protectMath(text) {
   return { text: replaced, restore };
 }
 
+// ───────────────────────────────────────────── 粗体保护（CJK 标点边界）
+//
+// CommonMark 对 ** 的收尾有“左右侧翼”判断：当粗体以全角括号、引号等标点结尾，
+// 后面又直接跟中文时，例如 **弱平稳性（weak stationarity）**的正式定义，
+// markdown-it 会认为后面的 ** 不是合法收尾，于是把星号原样吐出来。
+// 模型讲解里这种写法非常常见。这里只在 Markdown 之前把已配对的粗体片段收成占位符，
+// 渲染完再用同一套转义 / inline 规则还原成 <strong>。围栏和行内代码不参与。
+const STRONG_TOKEN = (i) => `\uE100${i}\uE101`;
+const STRONG_TOKEN_RE = /\uE100(\d+)\uE101/g;
+
+function protectStrong(text) {
+  const saved = [];
+  let inFence = false;
+  const lines = String(text ?? '').split('\n').map((line) => {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      return line;
+    }
+    if (inFence) return line;
+    // 行内代码里的星号是代码内容，不能被当成粗体标记。
+    return line
+      .split(/(`+[^`]*?`+)/g)
+      .map((segment, i) =>
+        i % 2 === 1
+          ? segment
+          : segment.replace(/\*\*([^\n]*?\S)\*\*/g, (_m, inner) => {
+              saved.push(inner);
+              return STRONG_TOKEN(saved.length - 1);
+            }),
+      )
+      .join('');
+  });
+  return { text: lines.join('\n'), saved };
+}
+
+function restoreStrong(html, saved, restoreMath) {
+  if (!saved.length) return html;
+  const md = getMarkdownIt();
+  return html.replace(STRONG_TOKEN_RE, (_m, index) => {
+    const inner = saved[Number(index)] ?? '';
+    // 内部仍交给 markdown-it 做行内解析：HTML 会被转义，数学占位符随后还原。
+    const innerHtml = md ? md.renderInline(inner) : applyInlineMarkup(escapeHtml(inner));
+    return `<strong>${restoreMath(innerHtml)}</strong>`;
+  });
+}
+
 /**
  * 单段行内 Markdown：粗体、斜体、行内代码。会先转义。
  *
@@ -137,8 +183,10 @@ function protectMath(text) {
  */
 export function renderInline(text) {
   const { text: safe, restore } = protectMath(text);
+  const strong = protectStrong(safe);
   const md = getMarkdownIt();
-  return restore(md ? md.renderInline(safe) : applyInlineMarkup(escapeHtml(safe)));
+  const html = md ? md.renderInline(strong.text) : applyInlineMarkup(escapeHtml(strong.text));
+  return restoreStrong(restore(html), strong.saved, restore);
 }
 
 // ═══════════════════════════════════════════════════════ markdown-it
@@ -170,7 +218,9 @@ function getMarkdownIt() {
   md.renderer.rules.heading_open = (tokens, idx) => `<${shift(tokens[idx].tag)}>`;
   md.renderer.rules.heading_close = (tokens, idx) => `</${shift(tokens[idx].tag)}>\n`;
   // 沿用原有的样式类名
-  md.renderer.rules.table_open = () => '<table class="md-table">\n';
+  // 宽表在自己的滚动容器里横向滚动，不能把讲解栏 / 对话气泡整体撑出横向滚动条。
+  md.renderer.rules.table_open = () => '<div class="md-table-wrap"><table class="md-table">\n';
+  md.renderer.rules.table_close = () => '</table></div>\n';
   const defaultFence = md.renderer.rules.fence;
   md.renderer.rules.fence = (...args) => defaultFence(...args).replace(/^<pre>/, '<pre class="md-code">');
   // 链接在新标签页打开，不把当前学习页面换掉
@@ -190,8 +240,10 @@ function getMarkdownIt() {
  */
 export function renderMarkdown(text) {
   const { text: safe, restore } = protectMath(text);
+  const strong = protectStrong(safe);
   const md = getMarkdownIt();
-  return restore(md ? md.render(safe) : renderMarkdownCore(safe));
+  const html = md ? md.render(strong.text) : renderMarkdownCore(strong.text);
+  return restoreStrong(restore(html), strong.saved, restore);
 }
 
 function renderMarkdownCore(text) {

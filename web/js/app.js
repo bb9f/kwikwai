@@ -25,6 +25,7 @@ import { openSettingsDialog } from './settings.js';
 import { initSplitters, applyLayout } from './splitters.js';
 import { api } from './api.js';
 import { $, escapeHtml } from './dom.js';
+import { bindViewControls, initViewControls, viewControlsHtml } from './view-controls.js';
 
 // ═══════════════════════════════════════════════════════ 顶栏
 
@@ -33,6 +34,7 @@ function renderTopbar() {
   if (!bar) return;
 
   const health = state.health;
+  const loaded = Boolean(health);
   const engineOk = health?.engine?.available === true;
   const keyOk = health?.api?.hasApiKey === true;
   const engineTitle = engineOk
@@ -42,24 +44,31 @@ function renderTopbar() {
     ? 'API Key 已配置，点击可修改'
     : '还没有配置 API Key，导入课件后无法自动分析。点击去配置。';
 
+  // 健康时安静，异常才提醒：本地工具不需要用两枚绿色胶囊一直报告“我没事”。
+  const alerts = [];
+  if (loaded && !engineOk) {
+    alerts.push(`<span class="status-chip bad" title="${escapeHtml(engineTitle)}">渲染引擎不可用</span>`);
+  }
+  if (loaded && !keyOk) {
+    alerts.push(`<button type="button" class="status-chip warn clickable" id="chip-key" title="${escapeHtml(keyTitle)}">API Key 未配置</button>`);
+  }
   bar.innerHTML = `
-    <div class="brand">
-      <span class="brand-mark"></span>
-      <span class="brand-text">
-        <span class="brand-name">Kwikwai</span>
-        <span class="brand-sub">快学</span>
-      </span>
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">
+          <span class="brand-name">Kwikwai</span>
+          <span class="brand-sub">快学</span>
+        </span>
+      </div>
+      ${viewControlsHtml()}
     </div>
     <div class="topbar-right">
-      <span class="status-chip ${engineOk ? 'ok' : 'bad'}" title="${escapeHtml(engineTitle)}">
-        渲染引擎 ${engineOk ? '可用' : '不可用'}
-      </span>
-      <span class="status-chip ${keyOk ? 'ok' : 'warn'} clickable" id="chip-key" title="${escapeHtml(keyTitle)}">
-        API Key ${keyOk ? '已配置' : '未配置'}
-      </span>
-      <button class="btn sm" id="btn-settings">设置</button>
+      ${alerts.join('')}
+      <button type="button" class="btn sm ghost" id="btn-settings" title="API Key、模型与界面布局">设置</button>
     </div>`;
 
+  bindViewControls();
   bar.querySelector('#chip-key')?.addEventListener('click', openSettingsDialog);
   bar.querySelector('#btn-settings')?.addEventListener('click', openSettingsDialog);
 }
@@ -336,6 +345,7 @@ async function bootstrap() {
 
   // 布局先于第一次渲染恢复，避免"先按默认排一次、再跳到用户尺寸"的闪动
   applyLayout();
+  initViewControls();
   initSplitters();
 
   renderAll(); // 先画一个空壳，避免白屏

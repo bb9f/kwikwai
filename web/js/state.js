@@ -154,6 +154,11 @@ export async function openDeck(deckId) {
   state.currentPageIndex = 0;
   state.selectedPageIds = new Set();
   state.thread = null;
+  try {
+    localStorage.setItem('kwikwai.lastDeckId', deckId);
+  } catch {
+    /* 存储不可用时只是不能“继续上次”，不影响打开课件 */
+  }
   emit();
   return state.deck;
 }

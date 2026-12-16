@@ -8,6 +8,7 @@ import { state, emit, selectCourse, openDeck, closeDeck, loadCourses, toast } fr
 import { api } from './api.js';
 import { $, escapeAttr, escapeHtml } from './dom.js';
 import { openImportDialog } from './import.js';
+import { confirmDialog, promptDialog } from './dialogs.js';
 
 /** 摄取阶段 → 状态点样式与提示文字。 */
 const STAGE_INFO = {
@@ -40,11 +41,15 @@ export function renderSidebar() {
     const decks = course.decks ?? [];
     html += `
       <div class="course">
-        <div class="course-head ${active ? 'active' : ''}" data-course="${escapeAttr(course.id)}">
-          <span class="course-dot" style="background:${escapeAttr(course.color || '#4f8cff')}"></span>
-          <span class="course-name" title="${escapeAttr(course.name)}">${escapeHtml(course.name)}</span>
-          <span class="course-count">${decks.length}</span>
-          <button class="mini-del" data-del-course="${escapeAttr(course.id)}"
+        <div class="course-row">
+          <button type="button" class="course-head ${active ? 'active' : ''}" data-course="${escapeAttr(course.id)}"
+                  aria-expanded="${active ? 'true' : 'false'}" title="${active ? '收起课程' : '展开课程'}">
+            <span class="course-dot" style="background:${escapeAttr(course.color || '#4f8cff')}"></span>
+            <span class="course-name">${escapeHtml(course.name)}</span>
+            <span class="course-count">${decks.length}</span>
+          </button>
+          <button type="button" class="mini-del" data-del-course="${escapeAttr(course.id)}"
+                  aria-label="删除课程 ${escapeAttr(course.name)}${decks.length ? `（连同其中 ${decks.length} 个课件）` : ''}"
                   title="删除课程${decks.length ? `（连同其中 ${decks.length} 个课件）` : ''}">×</button>
         </div>`;
 
@@ -57,16 +62,20 @@ export function renderSidebar() {
         // 已分析页数比页数少时，在右侧提示进度
         const progress =
           stats.total > 0 && stats.analysisDone > 0 ? `${stats.analysisDone}/${stats.total}` : '';
+        const current = deck.id === state.deckId;
         html += `
-          <div class="deck-item ${deck.id === state.deckId ? 'active' : ''}"
-               data-deck="${escapeAttr(deck.id)}"
-               title="${escapeAttr(`${deck.title} — ${info.text}`)}">
-            <span class="stage-dot ${info.cls}"></span>
-            <span class="deck-title">${escapeHtml(deck.title)}</span>
-            <span class="deck-meta">${progress || (deck.pageCount ? `${deck.pageCount} 页` : '')}</span>
-            <button class="mini-del" data-del-deck="${escapeAttr(deck.id)}"
+          <div class="deck-row ${current ? 'current' : ''}">
+            <button type="button" class="deck-item ${current ? 'active' : ''}"
+                    data-deck="${escapeAttr(deck.id)}" ${current ? 'aria-current="page"' : ''}
+                    title="${escapeAttr(`${deck.title} — ${info.text}`)}">
+              <span class="stage-dot ${info.cls}" aria-hidden="true"></span>
+              <span class="deck-title">${escapeHtml(deck.title)}</span>
+              <span class="deck-meta">${progress || (deck.pageCount ? `${deck.pageCount} 页` : '')}</span>
+            </button>
+            <button type="button" class="mini-del" data-del-deck="${escapeAttr(deck.id)}"
                     data-del-deck-name="${escapeAttr(deck.title)}"
                     data-del-deck-pages="${deck.pageCount ?? 0}"
+                    aria-label="删除课件 ${escapeAttr(deck.title)}"
                     title="删除课件">×</button>
           </div>`;
       }
@@ -115,9 +124,14 @@ async function onDeleteCourse(courseId) {
   if (!course) return;
   const n = (course.decks ?? []).length;
   const warn = n
-    ? `确定删除课程「${course.name}」？\n\n将同时删除其中的 ${n} 个课件，以及它们的全部分析结果与对话记录。\n此操作不可撤销。`
-    : `确定删除课程「${course.name}」？此操作不可撤销。`;
-  if (!window.confirm(warn)) return;
+    ? `课程「${course.name}」里还有 ${n} 个课件。\n\n将同时删除这些课件的页面图、全部分析结果与对话记录。此操作不可撤销。`
+    : `课程「${course.name}」将被删除。此操作不可撤销。`;
+  if (!(await confirmDialog({
+    title: '删除这个课程？',
+    message: warn,
+    confirmText: n ? `删除课程及 ${n} 个课件` : '删除课程',
+    danger: true,
+  }))) return;
 
   try {
     await api.deleteCourse(courseId);
@@ -132,9 +146,13 @@ async function onDeleteCourse(courseId) {
 
 async function onDeleteDeck(deckId, name, pageCount) {
   const warn =
-    `确定删除课件「${name}」？\n\n` +
-    `将删除它的 ${pageCount} 页页面图、全部分析结果与对话记录。\n此操作不可撤销。`;
-  if (!window.confirm(warn)) return;
+    `课件「${name}」的 ${pageCount} 页页面图、全部分析结果与对话记录都会被删除。\n\n此操作不可撤销。`;
+  if (!(await confirmDialog({
+    title: '删除这个课件？',
+    message: warn,
+    confirmText: '删除课件',
+    danger: true,
+  }))) return;
 
   try {
     await api.deleteDeck(deckId);
@@ -148,8 +166,13 @@ async function onDeleteDeck(deckId, name, pageCount) {
 }
 
 async function onCreateCourse() {
-  const name = window.prompt('新课程名称');
-  if (!name || !name.trim()) return;
+  const name = await promptDialog({
+    title: '新建课程',
+    label: '课程名称',
+    placeholder: '例如：数据结构与算法',
+    confirmText: '创建课程',
+  });
+  if (!name) return;
   try {
     await api.createCourse({ name: name.trim() });
     await loadCourses();

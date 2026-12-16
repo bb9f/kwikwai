@@ -21,6 +21,8 @@ import { api } from './api.js';
 import { $, escapeAttr, escapeHtml, renderMarkdown } from './dom.js';
 import { renderMathIn } from './math.js';
 import { openDigestDialog } from './digest.js';
+import { confirmDialog } from './dialogs.js';
+import { refreshSeparatorAria } from './splitters.js';
 
 /** 当前已渲染的 scope 标识，用来判断是否需要重建对话区。 */
 let renderedScope = null;
@@ -33,6 +35,8 @@ let streaming = false;
  * 一提问就自动展开。换页（scope 变化）时复位。
  */
 let userCollapsed = false;
+/** 用户是否主动把有内容的对话区放大；换页或手动收起时复位。 */
+let userZoomed = false;
 /** @type {AbortController|null} */
 let abortController = null;
 /** 待填入输入框的内容。 */
@@ -151,6 +155,7 @@ export function renderChat() {
     // 换页/换课件后，之前选的范围不再适用；线程上存着的那份由 ensureThread 读回来
     chatContext = null;
     userCollapsed = false;
+    userZoomed = false;
     ensureThread().catch((err) => toast(`加载对话失败：${err.message}`, 'error'));
   }
 
@@ -169,12 +174,22 @@ function syncCollapse() {
   const rounds = (state.thread?.messages ?? []).filter((m) => m.role === 'user').length;
   const collapsed = !streaming && (rounds === 0 || userCollapsed);
   root.classList.toggle('is-collapsed', collapsed);
+  const zoomed = userZoomed && !collapsed && rounds > 0;
+  root.classList.toggle('is-zoomed', zoomed);
   const toggle = $('chat-toggle');
   if (toggle) {
     toggle.hidden = rounds === 0;
     toggle.textContent = collapsed ? `展开对话（${rounds}）` : '收起';
     toggle.setAttribute('aria-expanded', String(!collapsed));
   }
+  const zoom = $('chat-zoom');
+  if (zoom) {
+    zoom.hidden = collapsed || rounds === 0;
+    zoom.textContent = zoomed ? '还原大小' : '放大对话';
+    zoom.setAttribute('aria-pressed', String(zoomed));
+    zoom.title = zoomed ? '把追问区恢复到默认高度' : '把追问区放大，方便连续阅读多轮对话';
+  }
+  refreshSeparatorAria();
 }
 
 function chatShell() {
@@ -186,6 +201,7 @@ function chatShell() {
       <span class="spacer"></span>
       <span class="chat-hint"><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd>+<kbd>Enter</kbd> 换行</span>
       <button class="btn sm ghost" id="chat-toggle" type="button" hidden aria-expanded="true" aria-controls="chat-log">收起</button>
+      <button class="btn sm ghost" id="chat-zoom" type="button" hidden aria-pressed="false" aria-controls="chat-log">放大对话</button>
       <button class="btn sm" id="chat-digest" title="把这段对话整理成可复习的卡片">整理</button>
       <button class="btn sm ghost danger-text" id="chat-clear" title="清空本页对话">清空</button>
     </div>
@@ -395,11 +411,20 @@ function bind(root) {
     renderChat();
   });
   root.querySelector('#chat-toggle')?.addEventListener('click', () => {
+    if (!$('chat')?.classList.contains('is-collapsed')) userZoomed = false;
     userCollapsed = !$('chat')?.classList.contains('is-collapsed');
     syncCollapse();
     if (!userCollapsed) {
       stickToBottom = true;
       scrollToBottom($('chat-log'), true);
+    }
+  });
+  root.querySelector('#chat-zoom')?.addEventListener('click', () => {
+    userZoomed = !userZoomed;
+    syncCollapse();
+    if (userZoomed) {
+      stickToBottom = true;
+      scrollToBottom($('chat-log'));
     }
   });
   root.querySelector('#chat-digest')?.addEventListener('click', openDigestDialog);
@@ -440,7 +465,18 @@ async function onClear() {
     toast('这一页还没有对话记录', 'info');
     return;
   }
-  if (!window.confirm(currentPart() ? '清空这一部分的对话记录？此操作不可撤销。' : '清空本页的对话记录？此操作不可撤销。')) return;
+  const message = currentPart()
+    ? '清空这一部分的对话记录？此操作不可撤销。'
+    : '清空本页的对话记录？此操作不可撤销。';
+  if (
+    !(await confirmDialog({
+      title: '清空对话记录？',
+      message,
+      confirmText: '清空对话',
+      danger: true,
+    }))
+  )
+    return;
   try {
     await api.deleteThread(state.deckId, state.thread.id);
     state.thread = null;

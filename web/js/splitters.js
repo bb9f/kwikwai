@@ -142,6 +142,26 @@ export function isNarrow() {
   return window.innerWidth <= NARROW_BREAKPOINT;
 }
 
+/** 把当前尺寸同步到 role="separator" 的 ARIA 值上，读屏和键盘用户能知道现在多宽/多高。 */
+function updateSeparatorAria() {
+  for (const el of document.querySelectorAll('[data-resize]')) {
+    const key = el.dataset.resize;
+    const spec = SPECS[key];
+    if (!spec) continue;
+    const min = spec.min;
+    const max = Math.max(min, spec.max(window.innerWidth, window.innerHeight));
+    const now = getLayoutSize(key);
+    el.setAttribute('aria-valuemin', String(min));
+    el.setAttribute('aria-valuemax', String(max));
+    el.setAttribute('aria-valuenow', String(Math.min(max, Math.max(min, now))));
+  }
+}
+
+/** 追问展开/收起等改变实际高度但不经过 applyLayout 时，由调用方触发刷新。 */
+export function refreshSeparatorAria() {
+  updateSeparatorAria();
+}
+
 /** 把用户覆盖过的尺寸写成内联变量；其余项一律清空，交回给样式表。 */
 export function applyLayout() {
   const root = document.documentElement;
@@ -149,6 +169,7 @@ export function applyLayout() {
     // 窄屏用堆叠布局，任何固定像素宽度都会溢出
     for (const spec of Object.values(SPECS)) root.style.removeProperty(spec.varName);
     document.body.dataset.layout = 'stacked';
+    updateSeparatorAria();
     return;
   }
   document.body.dataset.layout = 'wide';
@@ -159,6 +180,7 @@ export function applyLayout() {
     }
     root.style.setProperty(spec.varName, `${clampValue(key, saved[key])}px`);
   }
+  updateSeparatorAria();
 }
 
 /** 当前生效的尺寸（用户覆盖过的取覆盖值，其余取样式表计算值）。 */
@@ -222,6 +244,7 @@ export function initSplitters() {
         const next = clampValue(key, startValue + (now - startPos) * spec.sign);
         saved[key] = next;
         document.documentElement.style.setProperty(spec.varName, `${next}px`);
+        updateSeparatorAria();
       };
 
       const onUp = () => {
@@ -243,6 +266,30 @@ export function initSplitters() {
       delete saved[key];
       save();
       applyLayout();
+    });
+
+    // 键盘：聚焦把手后用方向键微调，Shift 加速；Home/End 到最小/最大。
+    el.addEventListener('keydown', (e) => {
+      if (isNarrow()) return;
+      const vertical = spec.axis === 'x';
+      const forward = vertical ? 'ArrowRight' : 'ArrowDown';
+      const backward = vertical ? 'ArrowLeft' : 'ArrowUp';
+      let delta = 0;
+      const step = e.shiftKey ? 40 : 16;
+      if (e.key === forward) delta = 1;
+      else if (e.key === backward) delta = -1;
+      else if (e.key === 'Home') delta = -Infinity;
+      else if (e.key === 'End') delta = Infinity;
+      else return;
+      e.preventDefault();
+      const max = Math.max(spec.min, spec.max(window.innerWidth, window.innerHeight));
+      const next =
+        delta === -Infinity
+          ? spec.min
+          : delta === Infinity
+            ? max
+            : getLayoutSize(key) + spec.sign * delta * step;
+      setLayoutSize(key, next);
     });
   }
 

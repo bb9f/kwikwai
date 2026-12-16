@@ -60,9 +60,10 @@ export function renderPageNav() {
 
   let html = `<div class="nav-head">
       <div class="nav-head-row">
-        <span>共 ${pages.length} 页${to - from < pages.length ? ` · 显示 ${from + 1}–${to}` : ''}</span>
+        <span>共 ${pages.length} 页</span>
         <span class="nav-done" title="已分析 ${doneCount} 页">${doneCount}/${pages.length}</span>
       </div>
+      ${to - from < pages.length ? `<div class="nav-window">当前显示 ${from + 1}–${to}</div>` : ''}
       <div class="nav-progress" role="progressbar" aria-label="已分析页数"
            aria-valuemin="0" aria-valuemax="${pages.length}" aria-valuenow="${doneCount}">
         <span style="width:${donePct}%"></span>
@@ -96,13 +97,15 @@ export function renderPageNav() {
       </div>`;
     }
     html += `
-      <div class="nav-item ${i === current ? 'current' : ''}" data-index="${i}"
+      <button type="button" class="nav-item ${i === current ? 'current' : ''}" data-index="${i}"
+           ${i === current ? 'aria-current="page"' : ''}
+           aria-label="${escapeAttr(`${page.label ?? `P${i + 1}`}${statusText}`)}"
            title="${escapeAttr(`${page.label ?? `P${i + 1}`}${statusText}`)}">
         <img loading="lazy" src="${escapeAttr(api.pageImageUrl(state.deckId, page.id))}"
-             alt="${escapeAttr(page.label ?? `P${i + 1}`)}">
-        <span class="nav-dot ${dotClass}" aria-label="${escapeAttr(statusText.slice(3))}"></span>
-        <div class="nav-label">${escapeHtml(String(i + 1))}</div>
-      </div>`;
+             alt="">
+        <span class="nav-dot ${dotClass}" aria-hidden="true"></span>
+        <span class="nav-label" aria-hidden="true">${escapeHtml(String(i + 1))}</span>
+      </button>`;
   }
   html += `</div>`;
   root.innerHTML = html;

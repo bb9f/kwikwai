@@ -10,6 +10,7 @@ import { api } from './api.js';
 import { $, escapeHtml, renderMarkdown, renderInline } from './dom.js';
 import { renderMathIn } from './math.js';
 import { askAboutPart } from './chat.js';
+import { confirmDialog, promptDialog } from './dialogs.js';
 
 /** 当前课件按页序排好的 part 列表。 */
 export function getParts() {
@@ -41,7 +42,15 @@ let splitting = false;
 export async function runAutoParts({ confirmReplace = true } = {}) {
   if (!state.deckId || splitting) return;
   if (confirmReplace && getParts().length) {
-    if (!window.confirm('重新按内容自动分 part？现有的分组（包括你手动改过的名字、合并和拆分）会被替换。')) return;
+    if (
+      !(await confirmDialog({
+        title: '重新自动分 part？',
+        message: '现有的自动分组（包括你手动改过的名字、合并和拆分）会被替换；旧的非 auto 联动组会保留。',
+        confirmText: '重新自动分',
+        danger: true,
+      }))
+    )
+      return;
   }
   splitting = true;
   const deckId = state.deckId;
@@ -150,9 +159,14 @@ async function onAction(act, part, page) {
       openPartSummary(part.id);
       return;
     case 'rename': {
-      const title = window.prompt('这一部分的名字：', part.title);
-      if (title === null || !title.trim() || title.trim() === part.title) return;
-      const res = await api.renameSection(deckId, part.id, title.trim());
+      const title = await promptDialog({
+        title: '给这一部分改名',
+        label: '部分名称',
+        value: part.title,
+        confirmText: '保存名称',
+      });
+      if (title === null || !title || title === part.title) return;
+      const res = await api.renameSection(deckId, part.id, title);
       applyDeck(res.deck);
       return;
     }
@@ -168,7 +182,15 @@ async function onAction(act, part, page) {
       return;
     }
     case 'delete': {
-      if (!window.confirm(`删除分组「${part.title}」？页面和讲解都不受影响，只是这些页不再归入这个部分。`)) return;
+      if (
+        !(await confirmDialog({
+          title: `删除分组「${part.title}」？`,
+          message: '页面和讲解都不受影响，只是这些页不再归入这个部分。',
+          confirmText: '删除分组',
+          danger: true,
+        }))
+      )
+        return;
       const res = await api.deleteSection(deckId, part.id);
       applyDeck(res.deck);
       return;
