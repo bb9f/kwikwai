@@ -9,17 +9,18 @@
  *   启动.bat           备用启动方式（万一 exe 被杀毒软件拦了）
  *   runtime/node.exe  Node 运行时（复制本机正在用的这一份），朋友不需要另装 Node
  *   server.js、package.json、src/、web/、node_modules/   程序本体
- *   data/config.json  **去掉了 API Key** 的配置（模型名等沿用本机设置）
+ *   data/config.json  全新默认配置（API Key 为空，**不沿用本机任何设置**）
  *   使用说明.txt
  *
- * 刻意**不**带的东西：你的课程/课件/对话（data/ 下除 config.json 以外的全部）、
- * API Key、tmp/、docs/、scripts/、开发说明（AGENTS.md、PLAN.md）。
+ * 刻意**不**带的东西：任何课程/课件/对话、本机 data/、API Key、tmp/、docs/、
+ * scripts/ 与内部开发档案。拿到的人从空状态开始，填入自己的 API Key 即可使用。
  */
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { DEFAULTS } from '../src/config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -56,19 +57,13 @@ for (const item of ['server.js', 'package.json', 'src', 'web', 'node_modules']) 
   console.log(`  ✓ ${item}`);
 }
 
-// ── 3. 配置：沿用本机设置，但**清空 API Key**
-step('写入配置（已清空 API Key）');
+// ── 3. 配置：只写源码默认值，不读取、不沿用本机设置
+step('写入默认配置（空 API Key，不沿用本机设置）');
 await fs.mkdir(path.join(OUT, 'data'), { recursive: true });
-let cfg = {};
-try {
-  cfg = JSON.parse(await fs.readFile(path.join(ROOT, 'data', 'config.json'), 'utf8'));
-} catch {
-  cfg = {};
-}
-cfg.apiKey = '';
+const cfg = { ...DEFAULTS, apiKey: '' };
 await fs.writeFile(path.join(OUT, 'data', 'config.json'), `${JSON.stringify(cfg, null, 2)}\n`, 'utf8');
-const port = Number(cfg.port) || 5178;
-console.log(`  ✓ data\\config.json（端口 ${port}，API Key 为空）`);
+const port = cfg.port;
+console.log(`  ✓ data\\config.json（全新默认值，端口 ${port}，API Key 为空）`);
 
 // ── 4. Node 运行时
 step('复制 Node 运行时');
@@ -224,7 +219,7 @@ ${exeOk ? '   （如果 Kwikwai.exe 被杀毒软件拦截，可以改用「启�
 2. 打开程序后点右上角「设置」，把 API Key 填进去保存。
 
 【基本用法】
-左侧「新建课程」→「导入课件」（支持 PDF / PPTX）→ 程序会自动出页面图、按内容分成几个部分、逐页生成翻译和讲解。
+左侧「新建课程」→「导入课件」（支持 PDF / PPTX / PPT / ODP）→ 程序会自动出页面图、按内容分成几个部分、逐页生成翻译和讲解。
 右侧是讲解，课件下方可以就当前页或整个部分提问。
 
 【常见问题】

@@ -68,7 +68,7 @@ function Get-Json {
 
 # ════════════════════════════════════════════════════════════════════
 
-Write-Head 'For_Lecture 后端冒烟测试'
+Write-Head 'Kwikwai 后端冒烟测试'
 Write-Host "  服务地址：$BaseUrl"
 Write-Host "  PDF 路径：$(if ($PdfPath) { $PdfPath } else { '（未提供，将跳过导入相关步骤）' })"
 

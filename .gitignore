@@ -1,26 +1,21 @@
-# 运行时数据：含 API Key、上传的课件、渲染出的页面图、对话记录
-# 这些都不该进版本库 —— 尤其是 data/config.json 里存着明文的 API Key
+# 运行时数据：含 API Key、上传的课件、渲染页面图、对话记录
+# 尤其是 data/config.json 里可能有明文 API Key，绝不能进版本库
 data/
 
-# 测试与诊断产生的临时文件
+# 临时文件与日志
 tmp/
-
-node_modules/
 *.log
 npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# 便携版打包产物
+# 依赖与便携版打包产物
+node_modules/
 dist/
 
-# 本地设计改版基线：非源码的大体量媒体/生成物
-# （原先只写在本机 .git/info/exclude，不随仓库分发；写进这里避免新克隆误提交）
+# 本地私有档案与媒体目录：内部设计记录、课件截图、生成的演示素材等，不随仓库发布
+docs/
 film/
 film2/
 film3/
 Claude outputs/
-
-# 内部私有档案：计划书、验收记录、真实课件截图与讲解样例、选色档案
-# 含真实课程内容与个人记录，不随仓库发布（本地保留在 docs/，仅作私有存档）
-docs/

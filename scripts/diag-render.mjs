@@ -57,7 +57,7 @@ line(`TMPDIR      ${process.env.TMPDIR ?? '(未设置)'}`);
 // ── A. 系统 Temp 能不能写
 head('A. 系统 Temp 目录可写性');
 await step('在 os.tmpdir() 下创建并写入文件', async () => {
-  const probeFile = path.join(os.tmpdir(), `for-lecture-writetest-${Date.now()}.txt`);
+  const probeFile = path.join(os.tmpdir(), `kwikwai-writetest-${Date.now()}.txt`);
   await fs.writeFile(probeFile, 'hello');
   const back = await fs.readFile(probeFile, 'utf8');
   await fs.unlink(probeFile).catch(() => {});
@@ -66,7 +66,7 @@ await step('在 os.tmpdir() 下创建并写入文件', async () => {
 });
 
 await step('在 os.tmpdir() 下创建子目录并写入', async () => {
-  const dir = path.join(os.tmpdir(), `for-lecture-dirtest-${Date.now()}`);
+  const dir = path.join(os.tmpdir(), `kwikwai-dirtest-${Date.now()}`);
   await fs.mkdir(dir, { recursive: true });
   const f = path.join(dir, 'out.pdf');
   await fs.writeFile(f, 'x');
