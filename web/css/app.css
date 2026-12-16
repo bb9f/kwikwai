@@ -68,10 +68,9 @@
   --text-xl: 24px;
   --text-reading: 16px;
 
-  /* 柔和书卷气：界面、按钮、侧栏、正文统一用温润的宋体（Noto Serif SC 500–700），
-     不再让细而尖的无衬线占据正文与小字；标题沿用同一衬线家族，仅靠字号/字重分层。
-     等宽字体只留给代码、键帽与公式源。只用本机字体，缺失时回退到各平台自带宋体。 */
-  --font-body: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  /* 厚重稳重的无衬线：全站使用思源黑体 Noto Sans SC，通过 500–700 的中粗字重建立踏实、
+     可靠的阅读感；不用宋体/衬线，也不用细体。等宽只留给代码、键帽与公式源。 */
+  --font-body: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
   --font-head: var(--font-body);
   --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 
@@ -1451,7 +1450,7 @@ body.dragging-deck, body.dragging-deck * { cursor: grabbing !important; user-sel
 .page-stage { background: var(--stage); border: 1px solid color-mix(in srgb, var(--rule) 75%, transparent); }
 .page-image { border-radius: 3px; box-shadow: var(--page-image-shadow); }
 
-/* ── 空状态：克制的居中引导（宋体标题 + 一句说明 + 小书本标记），不做大幅封面 ── */
+/* ── 空状态：克制的居中引导（厚重黑体标题 + 一句说明 + 小书本标记），不做大幅封面 ── */
 .viewer-scroll.is-empty { align-items: center; justify-content: center; overflow-y: auto; padding: var(--space-8) clamp(24px, 5vw, 64px); }
 .viewer-empty { display: flex; flex-direction: column; align-items: center; max-width: 600px; margin: auto; text-align: center; }
 .viewer-empty-mark {
@@ -1701,9 +1700,9 @@ button.status-chip { border: 1px solid color-mix(in srgb, var(--amber) 36%, tran
 .tab-count { min-width: 19px; padding: 0 5px; font-size: var(--text-xs); line-height: 18px; border-radius: var(--control-radius); }
 .tab.active .tab-count { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 13%, transparent); }
 
-/* ── 书卷气排版统一：导航、页签、按钮、讲解正文不再用偏细的小字 ──
-   中间空状态是宋体 31px/600；其余区域同样用思源宋体，并把字重提高到 520–700、
-   正文提到 16px，让它们读起来是同一套设计，而不是“标题一套、工具区另一套”。 */
+/* ── 厚重稳重的排版统一：全站同一套思源黑体，不出现细体/宋体 ──
+   中间空状态是 31px/600–700；导航、页签、按钮、正文同样用中粗字重，正文 16px/520，
+   让全站看起来踏实一致，而不是“标题一套、工具区另一套”。 */
 .nav-head { font-weight: 600; font-size: var(--text-xs); }
 .nav-window { font-weight: 500; }
 .nav-item .nav-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
