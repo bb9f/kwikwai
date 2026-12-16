@@ -1384,6 +1384,28 @@ button.status-chip { border: 0; font: inherit; }
 .nav-part-range { font-size: var(--text-xs); line-height: 1.45; }
 .nav-part.current { background: var(--accent-soft); border-left-color: var(--accent); }
 
+/* ── 左侧课程抽屉：每门课独立展开/收起，可同时展开多门 ─────── */
+.course-head { gap: 6px; }
+.course-caret {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; width: 14px; height: 14px; margin-left: -2px;
+  color: var(--ink-3);
+  transition: transform .18s ease, color .15s ease;
+}
+.course-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.course-head[aria-expanded="false"] .course-caret { transform: rotate(-90deg); }
+.course-head[aria-expanded="true"] .course-caret { color: var(--accent-ink); }
+.deck-drawer {
+  display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+  transition: grid-template-rows .22s cubic-bezier(.2, .7, .2, 1), opacity .16s ease, visibility 0s linear .22s;
+}
+.deck-drawer.is-open {
+  grid-template-rows: 1fr; opacity: 1; visibility: visible;
+  transition: grid-template-rows .22s cubic-bezier(.2, .7, .2, 1), opacity .18s ease .03s, visibility 0s;
+}
+.deck-drawer-inner { min-height: 0; overflow: hidden; }
+.deck-drawer .deck-list { margin-top: 3px; }
+
 /* ── 阅读器：一张被安静托住的讲义页 ───────────────────────── */
 .viewer-scroll { padding: var(--space-4) var(--space-5) var(--space-4); }
 .viewer-head { flex-wrap: nowrap; gap: var(--space-2); align-items: center; min-width: 0; margin-bottom: var(--space-2); }

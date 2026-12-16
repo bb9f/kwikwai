@@ -10,6 +10,42 @@ import { $, escapeAttr, escapeHtml } from './dom.js';
 import { openImportDialog } from './import.js';
 import { confirmDialog, promptDialog } from './dialogs.js';
 
+/** 左侧课程抽屉：每门课独立展开/收起，可同时展开多门；状态只属于导航，不影响当前打开的课件。 */
+const EXPANDED_KEY = 'kwikwai.expandedCourses.v1';
+let expandedCourses = null;
+let lastDeckId = null;
+
+function loadExpanded(courses) {
+  if (expandedCourses) return expandedCourses;
+  // 首屏 renderAll 时课程还没加载完：此时不能把“空集合”记成用户偏好，否则当前课程不会默认展开。
+  if (!courses.length) return new Set();
+  try {
+    const raw = localStorage.getItem(EXPANDED_KEY);
+    if (raw !== null) {
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved)) {
+        expandedCourses = new Set(saved.filter((id) => courses.some((c) => c.id === id)));
+      }
+    }
+  } catch {
+    /* 隐私模式 / 存储损坏时退回默认展开当前课程 */
+  }
+  if (!expandedCourses) {
+    expandedCourses = new Set();
+    const initial = state.currentCourseId ?? courses[0]?.id;
+    if (initial) expandedCourses.add(initial);
+  }
+  return expandedCourses;
+}
+
+function saveExpanded() {
+  try {
+    localStorage.setItem(EXPANDED_KEY, JSON.stringify([...(expandedCourses ?? [])]));
+  } catch {
+    /* 存储不可用时只在本次会话内保留展开状态 */
+  }
+}
+
 /** 摄取阶段 → 状态点样式与提示文字。 */
 const STAGE_INFO = {
   uploaded: { cls: 'uploaded', text: '已上传，等待处理' },
@@ -36,34 +72,39 @@ export function renderSidebar() {
     html += `<div class="empty">还没有课程。<br>先新建一个课程，再导入课件。</div>`;
   }
 
+  const expanded = loadExpanded(courses);
+  // 清理已被删除课程留下的记录；新打开课件时自动展开它所属课程（即使之前被手动收起）。
+  let changed = false;
+  for (const id of [...expanded]) {
+    if (!courses.some((c) => c.id === id)) {
+      expanded.delete(id);
+      changed = true;
+    }
+  }
+  if (state.deckId && state.deck && state.deckId !== lastDeckId) {
+    if (!expanded.has(state.deck.courseId)) {
+      expanded.add(state.deck.courseId);
+      changed = true;
+    }
+  }
+  lastDeckId = state.deckId ?? null;
+  if (changed) saveExpanded();
+
   for (const course of courses) {
     const active = course.id === state.currentCourseId;
+    const open = expanded.has(course.id);
+    const drawerId = `decks-${course.id}`;
     const decks = course.decks ?? [];
-    html += `
-      <div class="course">
-        <div class="course-row">
-          <button type="button" class="course-head ${active ? 'active' : ''}" data-course="${escapeAttr(course.id)}"
-                  aria-expanded="${active ? 'true' : 'false'}" title="${active ? '收起课程' : '展开课程'}">
-            <span class="course-dot" style="background:${escapeAttr(course.color || '#4f8cff')}"></span>
-            <span class="course-name">${escapeHtml(course.name)}</span>
-            <span class="course-count">${decks.length}</span>
-          </button>
-          <button type="button" class="mini-del" data-del-course="${escapeAttr(course.id)}"
-                  aria-label="删除课程 ${escapeAttr(course.name)}${decks.length ? `（连同其中 ${decks.length} 个课件）` : ''}"
-                  title="删除课程${decks.length ? `（连同其中 ${decks.length} 个课件）` : ''}">×</button>
-        </div>`;
-
-    if (active) {
-      html += `<div class="deck-list">`;
-      if (!decks.length) html += `<div class="faint" style="padding:4px 7px">还没有课件</div>`;
-      for (const deck of decks) {
-        const info = STAGE_INFO[deck.ingestStage] ?? STAGE_INFO.unknown;
-        const stats = deck.stats ?? {};
-        // 已分析页数比页数少时，在右侧提示进度
-        const progress =
-          stats.total > 0 && stats.analysisDone > 0 ? `${stats.analysisDone}/${stats.total}` : '';
-        const current = deck.id === state.deckId;
-        html += `
+    let deckItems = '';
+    if (!decks.length) deckItems = `<div class="faint" style="padding:4px 7px 4px 30px">还没有课件</div>`;
+    for (const deck of decks) {
+      const info = STAGE_INFO[deck.ingestStage] ?? STAGE_INFO.unknown;
+      const stats = deck.stats ?? {};
+      // 已分析页数比页数少时，在右侧提示进度
+      const progress =
+        stats.total > 0 && stats.analysisDone > 0 ? `${stats.analysisDone}/${stats.total}` : '';
+      const current = deck.id === state.deckId;
+      deckItems += `
           <div class="deck-row ${current ? 'current' : ''}">
             <button type="button" class="deck-item ${current ? 'active' : ''}"
                     data-deck="${escapeAttr(deck.id)}" ${current ? 'aria-current="page"' : ''}
@@ -78,10 +119,28 @@ export function renderSidebar() {
                     aria-label="删除课件 ${escapeAttr(deck.title)}"
                     title="删除课件">×</button>
           </div>`;
-      }
-      html += `</div>`;
     }
-    html += `</div>`;
+    html += `
+      <div class="course ${open ? 'is-open' : ''}">
+        <div class="course-row">
+          <button type="button" class="course-head ${active ? 'active' : ''}" data-course="${escapeAttr(course.id)}"
+                  aria-expanded="${open ? 'true' : 'false'}" aria-controls="${escapeAttr(drawerId)}"
+                  title="${open ? '收起课件' : '展开课件'}">
+            <span class="course-caret" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></span>
+            <span class="course-dot" style="background:${escapeAttr(course.color || '#4f8cff')}"></span>
+            <span class="course-name">${escapeHtml(course.name)}</span>
+            <span class="course-count">${decks.length}</span>
+          </button>
+          <button type="button" class="mini-del" data-del-course="${escapeAttr(course.id)}"
+                  aria-label="删除课程 ${escapeAttr(course.name)}${decks.length ? `（连同其中 ${decks.length} 个课件）` : ''}"
+                  title="删除课程${decks.length ? `（连同其中 ${decks.length} 个课件）` : ''}">×</button>
+        </div>
+        <div class="deck-drawer ${open ? 'is-open' : ''}" id="${escapeAttr(drawerId)}" data-drawer="${escapeAttr(course.id)}" ${open ? '' : 'inert'}>
+          <div class="deck-drawer-inner">
+            <div class="deck-list">${deckItems}</div>
+          </div>
+        </div>
+      </div>`;
   }
   root.innerHTML = html;
 
@@ -90,10 +149,20 @@ export function renderSidebar() {
   $('btn-import-deck')?.addEventListener('click', onImportDeck);
 
   for (const head of root.querySelectorAll('[data-course]')) {
-    head.addEventListener('click', async () => {
-      if (head.dataset.course === state.currentCourseId) return;
-      await selectCourse(head.dataset.course);
-      if (state.deckId) closeDeck();
+    head.addEventListener('click', () => {
+      const id = head.dataset.course;
+      const open = !expanded.has(id);
+      if (open) expanded.add(id);
+      else expanded.delete(id);
+      saveExpanded();
+      // 直接切换 DOM，让打开/收起都有 grid 过渡；不需要重绘整棵课程树，也不会丢滚动位置。
+      head.setAttribute('aria-expanded', String(open));
+      head.title = open ? '收起课件' : '展开课件';
+      const drawer = [...root.querySelectorAll('[data-drawer]')].find((el) => el.dataset.drawer === id);
+      if (drawer) {
+        drawer.classList.toggle('is-open', open);
+        drawer.toggleAttribute('inert', !open);
+      }
     });
   }
   for (const item of root.querySelectorAll('[data-deck]')) {
@@ -174,7 +243,13 @@ async function onCreateCourse() {
   });
   if (!name) return;
   try {
-    await api.createCourse({ name: name.trim() });
+    const created = await api.createCourse({ name: name.trim() });
+    // 新课程默认展开，避免用户看到刚建好的课程却是收起状态。
+    if (created?.id) {
+      const set = expandedCourses ?? loadExpanded(state.courses);
+      set.add(created.id);
+      saveExpanded();
+    }
     await loadCourses();
     toast('课程已创建', 'ok');
   } catch (err) {
