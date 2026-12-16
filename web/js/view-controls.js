@@ -19,6 +19,7 @@ const shown = { courses: true, pages: true };
 let drawer = null;
 let lastRegime = '';
 let started = false;
+let lastControlsSignature = '';
 
 function regimeOf(width) {
   if (width >= 1600) return 'wide';
@@ -34,6 +35,11 @@ function appRoot() {
   return document.querySelector('.app');
 }
 
+/** 当前顶栏应出现哪些“显示…/收起…”按钮；变化时才需要让顶栏重绘。 */
+function controlsSignature() {
+  return DRAWERS.filter((key) => !shown[key] || drawer === key).join(',');
+}
+
 function paint() {
   const app = appRoot();
   if (!app) return;
@@ -45,6 +51,13 @@ function paint() {
   app.classList.toggle('drawer-pages', drawer === 'pages');
   const scrim = document.getElementById('nav-scrim');
   if (scrim) scrim.hidden = !drawer;
+  // resize 跨档会改变“哪些栏被收起”：这些按钮是 renderTopbar 时输出的，
+  // 只更新已有按钮不够，必须在集合变化时请 app.js 重建顶栏右侧。
+  const signature = controlsSignature();
+  if (signature !== lastControlsSignature) {
+    lastControlsSignature = signature;
+    document.dispatchEvent(new CustomEvent('forlecture:view-controls-change'));
+  }
   for (const btn of document.querySelectorAll('[data-view-toggle]')) {
     const key = btn.dataset.viewToggle;
     if (!DRAWERS.includes(key)) continue;

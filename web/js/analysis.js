@@ -480,10 +480,33 @@ function setupExplanationDirectory(root, viewKey) {
     syncOpen();
   };
   const onKeyDown = (e) => {
-    if (e.key !== 'Escape' || !outlineOpen) return;
-    outlineOpen = false;
-    syncOpen();
-    toggle.focus({ preventScroll: true });
+    if (!outlineOpen) return;
+    if (e.key === 'Escape') {
+      outlineOpen = false;
+      syncOpen();
+      toggle.focus({ preventScroll: true });
+      return;
+    }
+    // 浮层 DOM 位于滚动区之前，原生 Tab 顺序从按钮出发会跳过目录条目。
+    // 打开时把 Tab/Shift+Tab 在这组按钮与条目之间显式收拢，键盘可直接进入目录。
+    if (e.key === 'Tab') {
+      if (document.activeElement === toggle) {
+        if (!e.shiftKey) {
+          e.preventDefault();
+          (links[active >= 0 ? active : 0] ?? links[0])?.focus({ preventScroll: true });
+        }
+        return;
+      }
+      const index = links.indexOf(document.activeElement);
+      if (index < 0) return;
+      if (e.shiftKey && index === 0) {
+        e.preventDefault();
+        toggle.focus({ preventScroll: true });
+      } else if (!e.shiftKey && index === links.length - 1) {
+        e.preventDefault();
+        toggle.focus({ preventScroll: true });
+      }
+    }
   };
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('keydown', onKeyDown);

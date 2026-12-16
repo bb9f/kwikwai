@@ -31,10 +31,32 @@ const STAGE_TEXT = {
 export function openImportDialog(courseId) {
   const host = $('dialog-host');
   const dlg = document.createElement('dialog');
+  const courses = state.courses ?? [];
+  const initialCourseId =
+    courses.find((c) => c.id === courseId)?.id ??
+    courses.find((c) => c.id === state.currentCourseId)?.id ??
+    courses[0]?.id ??
+    '';
 
   dlg.innerHTML = `
     <div class="dialog-head">导入课件</div>
     <div class="dialog-body">
+      ${
+        courses.length
+          ? `<div class="field-row">
+        <label for="imp-course">导入到课程</label>
+        <select class="select" id="imp-course">
+          ${courses
+            .map(
+              (c) =>
+                `<option value="${escapeHtml(c.id)}" ${c.id === initialCourseId ? 'selected' : ''}>${escapeHtml(c.name)}（${(c.decks ?? []).length} 个课件）</option>`,
+            )
+            .join('')}
+        </select>
+        <div class="hint">默认是当前课程；如果刚新建了课程，或想放进另一门课，可在这里直接改选。</div>
+      </div>`
+          : ''
+      }
       <div class="field-row">
         <label>选择文件</label>
         <div class="row">
@@ -70,6 +92,7 @@ export function openImportDialog(courseId) {
   const titleInput = dlg.querySelector('#imp-title');
   const goBtn = dlg.querySelector('#imp-go');
   const cancelBtn = dlg.querySelector('#imp-cancel');
+  const courseSelect = dlg.querySelector('#imp-course');
   const progressBox = dlg.querySelector('#imp-progress');
   const stageEl = dlg.querySelector('#imp-stage');
   const barEl = dlg.querySelector('#imp-bar');
@@ -111,12 +134,13 @@ export function openImportDialog(courseId) {
     cancelBtn.disabled = true;
     dlg.querySelector('#imp-pick').disabled = true;
     titleInput.disabled = true;
+    if (courseSelect) courseSelect.disabled = true;
     progressBox.style.display = 'block';
     errorEl.style.display = 'none';
 
     try {
       const imported = await runImport({
-        courseId,
+        courseId: courseSelect?.value || initialCourseId,
         file,
         title: titleInput.value.trim(),
         ui: { stageEl, detailEl, setProgress, showError },
@@ -139,6 +163,7 @@ export function openImportDialog(courseId) {
       running = false;
       dlg.querySelector('#imp-pick').disabled = false;
       titleInput.disabled = false;
+      if (courseSelect) courseSelect.disabled = false;
     }
   });
 

@@ -425,11 +425,19 @@ async function onCreateCourse() {
     const created = await api.createCourse({ name: name.trim() });
     // 新课程默认展开，避免用户看到刚建好的课程却是收起状态。
     if (created?.id) {
-      const set = expandedCourses ?? loadExpanded(state.courses);
-      set.add(created.id);
+      // 首门课程创建时还没有任何已加载课程，expandedCourses 可能仍是 null：
+      // 这里必须落到真正的模块状态，否则 saveExpanded 会写回空数组。
+      expandedCourses ??= new Set();
+      expandedCourses.add(created.id);
       saveExpanded();
     }
     await loadCourses();
+    if (created?.id) {
+      // 课程头现在只负责展开/收起，不再兼任“选中课程”；新建后必须显式选中，
+      // 这样紧接着点“导入课件”时默认目标才是新课程，而不是之前那门课。
+      await selectCourse(created.id);
+      if (state.deckId) closeDeck();
+    }
     toast('课程已创建', 'ok');
   } catch (err) {
     toast(`创建课程失败：${err.message}`, 'error');

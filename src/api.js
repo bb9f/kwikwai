@@ -346,7 +346,7 @@ on('DELETE', '/api/courses/:courseId', async ({ res, params, url }) => {
 // 课程内部课件重排：只改 course.decks 的顺序；缺失项由 store 追加到末尾，跨课程 id 被忽略。
 on('POST', '/api/courses/:courseId/decks/reorder', async ({ req, res, params }) => {
   const body = await readJsonBody(req);
-  if (!Array.isArray(body.ids) || body.ids.some((id) => typeof id !== 'string')) {
+  if (!body || typeof body !== 'object' || !Array.isArray(body.ids) || body.ids.some((id) => typeof id !== 'string')) {
     throw new HttpError(400, 'ids 必须是字符串数组');
   }
   const course = await store.reorderDecks(params.courseId, body.ids);

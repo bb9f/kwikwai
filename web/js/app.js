@@ -346,6 +346,8 @@ async function bootstrap() {
   });
   bindShortcuts();
   initTheme();
+  // 窗口跨响应式档位时，view-controls 会发事件请这里重建“显示课程/缩略图”按钮。
+  document.addEventListener('forlecture:view-controls-change', renderTopbar);
 
   // 布局先于第一次渲染恢复，避免"先按默认排一次、再跳到用户尺寸"的闪动
   applyLayout();
