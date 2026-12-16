@@ -1,0 +1,20 @@
+{
+  "name": "kwikwai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kwikwai（快学）：按课程管理课件，逐页 DeepSeek 翻译讲解总结，自动分段与问答整理",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "probe:engine": "node scripts/probe-engine.mjs"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/libreoffice-kit": "0.1.2"
+  },
+  "devDependencies": {}
+}

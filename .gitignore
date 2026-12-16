@@ -1,0 +1,15 @@
+# 运行时数据：含 API Key、上传的课件、渲染出的页面图、对话记录
+# 这些都不该进版本库 —— 尤其是 data/config.json 里存着明文的 API Key
+data/
+
+# 测试与诊断产生的临时文件
+tmp/
+
+node_modules/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# 便携版打包产物
+dist/

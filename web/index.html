@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kwikwai · 快学</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+<!--
+  外壳刻意保持最小：只提供骨架与挂载点。
+  对话框（导入 / 设置 / 导入后选择）由各自的模块自己创建 DOM 并挂到 #dialog-host，
+  这样 HTML / CSS / JS 三边的类名不容易错位。
+
+  布局（单行 flex）：
+    课程树 ─ 从上到下贯通整个页面
+    ⇔
+    页面导航 ─ 通高
+    ⇔
+    查看器列 ─ 上面是页面图，下面是追问横条
+    ⇔
+    讲解（分析）─ 通高竖栏
+
+  2026-11-25 起：**讲解在右侧通高竖栏，追问在课件下方横条**（用户要求互换）。
+  讲解是这一栏里最长的内容，通高竖栏能一直往下读；追问横条用宽度放下对话。
+  （2026-09-30 到 11-24 之间是反过来的：分析在底、追问在右。）
+
+  四条 [data-resize] 是拖拽把手，逻辑在 web/js/splitters.js。
+  data-resize 的值是**位置名**，不跟着内容走，以后再换内容也不用改尺寸逻辑：
+    bottom = 课件下方横条的高度（--h-bottom），现在放追问
+    right  = 右侧通高竖栏的宽度（--w-right），现在放讲解
+-->
+<div class="app">
+  <header class="topbar" id="topbar"></header>
+
+  <div class="layout">
+    <aside class="pane pane-courses" id="sidebar"></aside>
+    <div class="splitter splitter-v" data-resize="courses" title="拖动调整宽度 · 双击复位"></div>
+
+    <aside class="pane pane-nav" id="pagenav"></aside>
+    <div class="splitter splitter-v" data-resize="pagenav" title="拖动调整宽度 · 双击复位"></div>
+
+    <div class="pane viewer-col">
+      <main class="viewer-scroll" id="viewer"></main>
+      <div class="splitter splitter-h" data-resize="bottom" title="拖动调整高度 · 双击复位"></div>
+      <section class="pane pane-chat" id="chat"></section>
+    </div>
+
+    <div class="splitter splitter-v" data-resize="right" title="拖动调整宽度 · 双击复位"></div>
+    <section class="pane pane-analysis" id="analysis"></section>
+  </div>
+</div>
+
+<div id="toast-host" class="toast-host"></div>
+<div id="dialog-host"></div>
+
+<noscript>
+  <p style="padding:24px;font-family:sans-serif">
+    这个应用需要 JavaScript 才能运行。
+  </p>
+</noscript>
+
+<!-- Markdown 渲染库（本地文件，提供全局 window.markdownit）。必须在 app.js 之前同步加载 -->
+<script src="/vendor/markdown-it/markdown-it.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
